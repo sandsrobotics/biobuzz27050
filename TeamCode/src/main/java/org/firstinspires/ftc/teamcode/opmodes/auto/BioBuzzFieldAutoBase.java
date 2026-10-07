@@ -84,7 +84,8 @@ public abstract class BioBuzzFieldAutoBase extends OpMode {
         telemetry.addData("Return to start", returnToStart ? "ON" : "OFF");
         telemetry.addData("Intake dwell", "%.2f sec", collectSeconds);
         telemetry.addLine("Init: A intake, B HIVE pose, X return; Y dwell+, dpad up/down power +/-");
-        telemetry.addLine("Coordinates are field inches; confirm starting pose and route clearance before running.");
+        telemetry.addLine("START: robot against alliance wall, centered on the field middle seam, facing in.");
+        telemetry.addLine("This assumes an 18 in robot; verify the configured size and route before running.");
         telemetry.update();
     }
 

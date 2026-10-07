@@ -4,7 +4,7 @@
     "x": 9,
     "y": 72,
     "headingDeg": 0,
-    "name": "Red start",
+    "name": "Red start · wall + middle seam",
     "locked": true
   },
   "lines": [

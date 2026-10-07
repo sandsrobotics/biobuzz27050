@@ -4,7 +4,7 @@
     "x": 135,
     "y": 72,
     "headingDeg": 180,
-    "name": "Blue start",
+    "name": "Blue start · wall + middle seam",
     "locked": true
   },
   "lines": [
