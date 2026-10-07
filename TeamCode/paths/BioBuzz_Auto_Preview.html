@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BioBuzz Auto Path Preview</title>
+  <style>
+    :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:#10141b; color:#edf2f7; }
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100vh; display:grid; grid-template-columns:minmax(320px, 1fr) 310px; gap:20px; padding:20px; }
+    .board,.panel { background:#1a222d; border:1px solid #303d4d; border-radius:14px; padding:16px; }
+    .board { display:flex; flex-direction:column; min-height:calc(100vh - 40px); }
+    h1 { font-size:20px; margin:0 0 4px; } .sub { color:#aab7c6; font-size:13px; margin:0 0 12px; }
+    svg { width:100%; height:auto; max-height:calc(100vh - 110px); margin:auto; background:#111820; border-radius:10px; }
+    .panel h2 { margin:0 0 14px; font-size:16px; }
+    label { display:block; color:#b6c2d0; font-size:13px; margin:14px 0 6px; }
+    select,button { color:#eef4fa; background:#263343; border:1px solid #43556b; border-radius:8px; padding:10px 12px; font-size:14px; }
+    select { width:100%; } .buttons { display:flex; gap:8px; margin-top:14px; } button { cursor:pointer; flex:1; } button:hover { background:#34475d; }
+    #run { background:#176c47; border-color:#2f9f70; font-weight:700; } #run:hover { background:#20885c; }
+    .readout { margin-top:18px; padding:12px; border-radius:9px; background:#111820; line-height:1.7; font-size:13px; }
+    .readout strong { color:#fff; } .live { color:#5ce0a3; } .off { color:#9aa8b7; }
+    .steps { color:#b6c2d0; font-size:13px; line-height:1.65; padding-left:18px; }
+    .note { font-size:12px; color:#8f9eae; line-height:1.5; margin-top:16px; }
+    a { color:#78b7ff; }
+    @media(max-width:800px) { body { display:block; padding:10px; } .board { min-height:0; margin-bottom:10px; } svg { max-height:none; } }
+  </style>
+</head>
+<body>
+  <main class="board">
+    <h1>BIOBUZZ autonomous route</h1>
+    <p class="sub">Pedro coordinate frame · 144 × 144 in nominal field · planned route preview</p>
+    <svg id="field" viewBox="-4 -4 152 152" role="img" aria-label="BIOBUZZ field and animated robot route">
+      <defs>
+        <pattern id="tiles" width="24" height="24" patternUnits="userSpaceOnUse">
+          <rect width="24" height="24" fill="#313b45" stroke="#536170" stroke-width="0.35" />
+        </pattern>
+        <marker id="arrowRed" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 Z" fill="#ff6b6b"/></marker>
+        <marker id="arrowBlue" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 Z" fill="#61a8ff"/></marker>
+      </defs>
+      <rect x="0" y="0" width="144" height="144" rx="1" fill="url(#tiles)" stroke="#d6dee7" stroke-width="1.4" />
+      <g id="zones">
+        <rect x="0" y="24.5" width="11" height="23" fill="#be3434" opacity=".74" stroke="#ff7777" stroke-width=".6" />
+        <rect x="133" y="96.5" width="11" height="23" fill="#2867b8" opacity=".74" stroke="#75b5ff" stroke-width=".6" />
+        <rect x="0" y="142" width="23" height="2" fill="#d34242" />
+        <rect x="121" y="0" width="23" height="2" fill="#347de0" />
+      </g>
+      <g id="flowers" fill="#55a879" stroke="#b7f3cf" stroke-width=".65">
+        <circle cx="3" cy="96" r="2.2"/><circle cx="48" cy="3" r="2.2"/>
+        <circle cx="141" cy="48" r="2.2"/><circle cx="96" cy="141" r="2.2"/>
+      </g>
+      <g id="hive" stroke="#e9c46a" stroke-width="2.3" fill="none" stroke-linecap="round">
+        <line x1="59.25" y1="50.54" x2="59.25" y2="93.46" />
+        <line x1="84.75" y1="50.54" x2="84.75" y2="93.46" />
+        <line x1="59.25" y1="72" x2="84.75" y2="72" />
+        <circle cx="72" cy="72" r="3.2" fill="#e9c46a" />
+      </g>
+      <g id="labels" fill="#d3dce5" font-size="3.1" text-anchor="middle">
+        <text x="3" y="91">RED FLOWER</text><text x="48" y="8">RED FLOWER</text>
+        <text x="141" y="43">BLUE FLOWER</text><text x="96" y="136">BLUE FLOWER</text>
+        <text x="5.5" y="36">RED LOAD</text><text x="138.5" y="109">BLUE LOAD</text>
+        <text x="11.5" y="139">RED GARDEN</text><text x="132.5" y="8">BLUE GARDEN</text>
+        <text x="72" y="68">HIVE</text>
+      </g>
+      <g id="routeLayer"></g>
+      <g id="robot" transform="translate(9 72) rotate(0)">
+        <rect x="-4.5" y="-4.5" width="9" height="9" rx=".7" fill="#ff6b6b" stroke="white" stroke-width=".65" />
+        <line x1="0" y1="0" x2="5.5" y2="0" stroke="white" stroke-width=".8" marker-end="url(#arrowRed)" />
+      </g>
+    </svg>
+  </main>
+  <aside class="panel">
+    <h2>Run the route preview</h2>
+    <label for="alliance">Alliance side</label>
+    <select id="alliance"><option value="red">Red</option><option value="blue">Blue</option></select>
+    <div class="buttons"><button id="run">▶ Run</button><button id="reset">↺ Reset</button></div>
+    <div class="readout">
+      <div><strong>Status:</strong> <span id="status">Ready</span></div>
+      <div><strong>Robot pose:</strong> <span id="pose">(9.0, 72.0), 0°</span></div>
+      <div><strong>Intake:</strong> <span id="intake" class="off">OFF</span></div>
+      <div><strong>Time:</strong> <span id="time">0.0 s</span></div>
+    </div>
+    <ol class="steps">
+      <li>Drive from the side-wall start to the alliance flower pickup approach.</li>
+      <li>Stop for 1 second. Intake turns on only for this pickup dwell.</li>
+      <li>Intake turns off; drive to the HIVE standoff while turning to face the target CELL.</li>
+      <li>Stop at the aiming pose. No shooter is configured.</li>
+    </ol>
+    <p class="note">This is a visual preview of the programmed waypoints and heading changes. It is not the official Pedro simulator and does not model robot physics, localization error, ball pickup, or moving HIVE cells. The <a href="https://visualizer.pedropathing.com/" target="_blank" rel="noreferrer">official Pedro Pathing Visualizer</a> can import the matching .pp files in this folder.</p>
+  </aside>
+<script>
+(() => {
+  const routes = {
+    red: { color: '#ff6b6b', marker: 'arrowRed', points: [
+      { x: 9, y: 72, h: 0, label: 'Red start' },
+      { x: 24, y: 48, h: 0, label: 'Red flower pickup' },
+      { x: 59.25, y: 18, h: 90, label: 'Red HIVE aim' }
+    ] },
+    blue: { color: '#61a8ff', marker: 'arrowBlue', points: [
+      { x: 135, y: 72, h: 180, label: 'Blue start' },
+      { x: 120, y: 96, h: 180, label: 'Blue flower pickup' },
+      { x: 84.75, y: 126, h: 270, label: 'Blue HIVE aim' }
+    ] }
+  };
+  const travelSeconds = [1.8, 2.4], dwellSeconds = 1.0;
+  const svg = document.querySelector('#field'), robot = document.querySelector('#robot');
+  const routeLayer = document.querySelector('#routeLayer');
+  const alliance = document.querySelector('#alliance'), runButton = document.querySelector('#run');
+  const resetButton = document.querySelector('#reset');
+  const status = document.querySelector('#status'), poseLabel = document.querySelector('#pose');
+  const intakeLabel = document.querySelector('#intake'), timeLabel = document.querySelector('#time');
+  let state = 'ready', elapsed = 0, previousFrame = 0, frame = 0;
+  const sy = y => 144 - y;
+  const currentRoute = () => routes[alliance.value];
+  function setRobot(p) {
+    robot.setAttribute('transform', `translate(${p.x} ${sy(p.y)}) rotate(${-p.h})`);
+    poseLabel.textContent = `(${p.x.toFixed(1)}, ${p.y.toFixed(1)}), ${((p.h % 360 + 360) % 360).toFixed(0)}°`;
+  }
+  function drawRoute() {
+    const r = currentRoute(), [a,b,c] = r.points;
+    routeLayer.innerHTML = `
+      <polyline points="${a.x},${sy(a.y)} ${b.x},${sy(b.y)} ${c.x},${sy(c.y)}" fill="none" stroke="${r.color}" stroke-width="1.15" stroke-dasharray="2,1" marker-mid="url(#${r.marker})" marker-end="url(#${r.marker})" />
+      <circle cx="${b.x}" cy="${sy(b.y)}" r="2.4" fill="none" stroke="#56e39f" stroke-width=".7" />
+      <circle cx="${c.x}" cy="${sy(c.y)}" r="2.4" fill="none" stroke="#f4cc68" stroke-width=".7" />
+      <g fill="white" font-size="3.2" paint-order="stroke" stroke="#111820" stroke-width=".8">
+        <text x="${a.x+3}" y="${sy(a.y)-3}">START</text>
+        <text x="${b.x+4}" y="${sy(b.y)-3}">PICKUP · INTAKE DWELL</text>
+        <text x="${c.x+4}" y="${sy(c.y)-3}">HIVE AIM</text>
+      </g>`;
+    robot.querySelector('rect').setAttribute('fill', r.color);
+    robot.querySelector('line').setAttribute('marker-end', `url(#${r.marker})`);
+    reset();
+  }
+  function update() {
+    const r = currentRoute(), p = r.points;
+    let t = elapsed;
+    if (t < travelSeconds[0]) {
+      const u = t / travelSeconds[0];
+      setRobot({x:p[0].x+(p[1].x-p[0].x)*u,y:p[0].y+(p[1].y-p[0].y)*u,h:p[0].h});
+      status.textContent = 'Driving to pickup'; intakeLabel.textContent = 'OFF'; intakeLabel.className = 'off';
+    } else if ((t -= travelSeconds[0]) < dwellSeconds) {
+      setRobot(p[1]); status.textContent = 'Picking up POLLEN';
+      intakeLabel.textContent = 'ON · pickup only'; intakeLabel.className = 'live';
+    } else if ((t -= dwellSeconds) < travelSeconds[1]) {
+      const u = t / travelSeconds[1];
+      setRobot({x:p[1].x+(p[2].x-p[1].x)*u,y:p[1].y+(p[2].y-p[1].y)*u,h:p[1].h+(p[2].h-p[1].h)*u});
+      status.textContent = 'Driving to HIVE aim'; intakeLabel.textContent = 'OFF'; intakeLabel.className = 'off';
+    } else {
+      setRobot(p[2]); status.textContent = 'At HIVE aim · stopped';
+      intakeLabel.textContent = 'OFF'; intakeLabel.className = 'off'; state = 'done'; runButton.textContent = '▶ Run again';
+    }
+    timeLabel.textContent = `${Math.min(elapsed, travelSeconds[0]+dwellSeconds+travelSeconds[1]).toFixed(1)} s`;
+  }
+  function animate(now) {
+    if (state !== 'running') return;
+    if (!previousFrame) previousFrame = now;
+    elapsed += (now - previousFrame) / 1000;
+    previousFrame = now; update();
+    if (state === 'running') frame = requestAnimationFrame(animate);
+  }
+  function reset() {
+    cancelAnimationFrame(frame); state = 'ready'; elapsed = 0; previousFrame = 0;
+    runButton.textContent = '▶ Run';
+    const start = currentRoute().points[0]; setRobot(start);
+    status.textContent = 'Ready'; intakeLabel.textContent = 'OFF'; intakeLabel.className = 'off'; timeLabel.textContent = '0.0 s';
+  }
+  runButton.addEventListener('click', () => {
+    if (state === 'running') return;
+    if (state === 'done') reset();
+    state = 'running'; runButton.textContent = 'Running…'; previousFrame = 0;
+    frame = requestAnimationFrame(animate);
+  });
+  resetButton.addEventListener('click', reset);
+  alliance.addEventListener('change', drawRoute);
+  drawRoute();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+package org.firstinspires.ftc.teamcode.opmodes.auto;
+
+import com.pedropathing.api.PoseFactory;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.Scheduler;
+import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
+import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+
+import org.firstinspires.ftc.teamcode.pedro.Constants;
+
+import static com.pedropathing.api.Paths.line;
+import static com.pedropathing.ivy.groups.Groups.sequential;
+import static com.pedropathing.ivy.pedro.PedroCommands.follow;
+
+/**
+ * A small, mechanism-free BioBuzz field practice route. The 8-inch square checks
+ * forward travel, strafe travel, and returning to the starting pose with Pedro + Pinpoint.
+ * Disabled until the drive, localization, and short single-line path checks are verified.
+ */
+@Disabled
+@Autonomous(name = "BioBuzz: 8in Field Loop", group = "Pedro Practice")
+public class BioBuzzFieldLoopAuto extends OpMode {
+    private static final double LEG_INCHES = 8.0;
+
+    private final PoseFactory poses = PoseFactory.degrees();
+    private final Pose start = poses.of(0, 0, 0);
+    private final Pose forward = poses.of(LEG_INCHES, 0, 0);
+    private final Pose forwardAndLeft = poses.of(LEG_INCHES, LEG_INCHES, 0);
+    private final Pose left = poses.of(0, LEG_INCHES, 0);
+
+    private Follower follower;
+
+    private Path path(Pose from, Pose to) {
+        return line(from, to).linear(from, to);
+    }
+
+    private Command route() {
+        return sequential(
+                follow(follower, path(start, forward)),
+                follow(follower, path(forward, forwardAndLeft)),
+                follow(follower, path(forwardAndLeft, left)),
+                follow(follower, path(left, start))
+        );
+    }
+
+    @Override
+    public void init() {
+        Scheduler.reset();
+        follower = Constants.create(hardwareMap);
+        follower.setPose(start);
+        follower.update();
+
+        telemetry.addLine("BioBuzz local-frame practice loop (no mechanisms)");
+        telemetry.addLine("Route: forward 8in, left 8in, back 8in, right 8in");
+        telemetry.addLine("Run only after localization and the short straight path are verified.");
+        telemetry.addData("Start pose", "(0, 0, 0 deg) is the robot's current position");
+        telemetry.update();
+    }
+
+    @Override
+    public void start() {
+        Scheduler.reset();
+        follower.setPose(start);
+        follower.update();
+        Scheduler.schedule(route());
+    }
+
+    @Override
+    public void loop() {
+        follower.update();
+        Scheduler.execute();
+
+        Pose pose = follower.pose();
+        telemetry.addData("Target loop size (in)", LEG_INCHES);
+        telemetry.addData("X (in)", pose.x());
+        telemetry.addData("Y (in)", pose.y());
+        telemetry.addData("Heading (deg)", Math.toDegrees(pose.heading()));
+        telemetry.addData("Follower mode", follower.mode());
+        telemetry.addLine("Expected finish: near X=0, Y=0, heading=0 deg");
+        telemetry.update();
+    }
+
+    @Override
+    public void stop() {
+        Scheduler.reset();
+        if (follower != null) {
+            follower.stop();
+        }
+    }
+}
