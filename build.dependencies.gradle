@@ -26,4 +26,5 @@ dependencies {
 
     // Complete Panels dashboard, compatible with the FTC SDK 12.0.0 in this project.
     implementation 'com.bylazar:fullpanels:1.0.20'
+    implementation 'dev.frozenmilk.sinister:Sloth:0.3.2'
 }
