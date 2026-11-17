@@ -8,10 +8,16 @@ Use the saved Driver Station Robot Configuration named `2025_LK_SpinTake`.
 | Drive motor, port 1 | Motor port 1 | `motor1` |
 | Drive motor, port 2 | Motor port 2 | `motor2` |
 | Drive motor, port 3 | Motor port 3 | `motor3` |
+| Launcher motor 1 | Expansion Hub motor port | `motor0B` |
+| Launcher motor 2 | Expansion Hub motor port | `motor1B` |
+| Intake motor 1 | Expansion Hub motor port | `motor2B` |
+| Intake motor 2 | Expansion Hub motor port | `motor3B` |
 | Built-in IMU | I2C bus 0 | Control Hub IMU; not the Pinpoint |
 | Color sensor | I2C bus 1, port 0 | `color` |
 | goBILDA Pinpoint Odometry Computer | I2C bus 2, port 0 | `odo` |
 
 All four drive motors are goBILDA 5202/3/4 series. The code currently assumes port 0 is front-left, port 1 front-right, port 2 back-left, and port 3 back-right. Confirm this physical mapping using the Mecanum Tuner before enabling any path OpMode.
 
-Pedro reads the Pinpoint under the HardwareMap name `odo`. The provided tuner output specifies goBILDA Four Bar pods, both encoder directions `FORWARD`, and X/Y offsets of 0 inches. Verify the physical pod type and confirm that the zero offsets are genuinely the completed tuner result. The color sensor is documented for later use and is not required by Pedro localization.
+Autonomous and teleop use `motor0B` + `motor1B` together as the launcher pair and `motor2B` + `motor3B` together as the intake/feeder pair. These assignments and same-sign power commands must match the actual wiring and configured motor directions. Confirm each device name, physical mechanism, and safe direction with the robot raised before running the autonomous sequence. The shooter power curve, spin-up time, feed power, and shot duration in `RobotConfig.java` are starting values; they have not been calibrated on the physical robot.
+
+Pedro reads the Pinpoint under the HardwareMap name `odo`. `pedro/Constants.java` now uses the previous Team2 AutoTune record: goBILDA 4-bar pods, forward X/Y encoder directions, and offsets (0.776, -0.609) inches. It also restores the recorded Foresight tuning and caps path motion at 60 in/s, 35 in/s² acceleration, and 45 in/s² deceleration. Keep these settings matched to the actual installed pod model and mounting; the older swing-arm/reversed values were from a different provisional configuration. The color sensor is not part of Pedro localization.

@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
+import org.firstinspires.ftc.teamcode.RobotConfig;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 import static com.pedropathing.api.Paths.line;
@@ -17,20 +18,26 @@ import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
 /**
- * A small, mechanism-free BioBuzz field practice route. The 8-inch square checks
+ * A small, mechanism-free BioBuzz field practice route. The square checks
  * forward travel, strafe travel, and returning to the starting pose with Pedro + Pinpoint.
  * Disabled until the drive, localization, and short single-line path checks are verified.
  */
 @Disabled
-@Autonomous(name = "BioBuzz: 8in Field Loop", group = "Pedro Practice")
+@Autonomous(name = "BioBuzz: Field Loop", group = "Pedro Practice")
 public class BioBuzzFieldLoopAuto extends OpMode {
-    private static final double LEG_INCHES = 8.0;
-
     private final PoseFactory poses = PoseFactory.degrees();
-    private final Pose start = poses.of(0, 0, 0);
-    private final Pose forward = poses.of(LEG_INCHES, 0, 0);
-    private final Pose forwardAndLeft = poses.of(LEG_INCHES, LEG_INCHES, 0);
-    private final Pose left = poses.of(0, LEG_INCHES, 0);
+    private final Pose start = poses.of(RobotConfig.LOCAL_TEST_START_X, RobotConfig.LOCAL_TEST_START_Y,
+            RobotConfig.LOCAL_TEST_START_HEADING_DEGREES);
+    private final Pose forward = poses.of(
+            RobotConfig.LOCAL_TEST_START_X + RobotConfig.FIELD_LOOP_LEG_INCHES,
+            RobotConfig.LOCAL_TEST_START_Y, RobotConfig.LOCAL_TEST_START_HEADING_DEGREES);
+    private final Pose forwardAndLeft = poses.of(
+            RobotConfig.LOCAL_TEST_START_X + RobotConfig.FIELD_LOOP_LEG_INCHES,
+            RobotConfig.LOCAL_TEST_START_Y + RobotConfig.FIELD_LOOP_LEG_INCHES,
+            RobotConfig.LOCAL_TEST_START_HEADING_DEGREES);
+    private final Pose left = poses.of(RobotConfig.LOCAL_TEST_START_X,
+            RobotConfig.LOCAL_TEST_START_Y + RobotConfig.FIELD_LOOP_LEG_INCHES,
+            RobotConfig.LOCAL_TEST_START_HEADING_DEGREES);
 
     private Follower follower;
 
@@ -55,7 +62,8 @@ public class BioBuzzFieldLoopAuto extends OpMode {
         follower.update();
 
         telemetry.addLine("BioBuzz local-frame practice loop (no mechanisms)");
-        telemetry.addLine("Route: forward 8in, left 8in, back 8in, right 8in");
+        telemetry.addData("Route", "forward/left/back/right %.0f in each",
+                RobotConfig.FIELD_LOOP_LEG_INCHES);
         telemetry.addLine("Run only after localization and the short straight path are verified.");
         telemetry.addData("Start pose", "(0, 0, 0 deg) is the robot's current position");
         telemetry.update();
@@ -75,7 +83,7 @@ public class BioBuzzFieldLoopAuto extends OpMode {
         Scheduler.execute();
 
         Pose pose = follower.pose();
-        telemetry.addData("Target loop size (in)", LEG_INCHES);
+        telemetry.addData("Target loop size (in)", RobotConfig.FIELD_LOOP_LEG_INCHES);
         telemetry.addData("X (in)", pose.x());
         telemetry.addData("Y (in)", pose.y());
         telemetry.addData("Heading (deg)", Math.toDegrees(pose.heading()));

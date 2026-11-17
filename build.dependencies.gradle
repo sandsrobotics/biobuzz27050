@@ -2,6 +2,8 @@ repositories {
     mavenCentral()
     // PedroPathing 3.x artifacts are published through the Dairy Foundation repo.
     maven { url 'https://repo.dairy.foundation/releases/' }
+    // byLazar Panels dashboard for live FTC telemetry, field view, and Limelight access.
+    maven { url 'https://mymaven.bylazar.com/releases' }
     google() // Needed for androidx
 }
 
@@ -21,4 +23,7 @@ dependencies {
     implementation 'com.pedropathing:tuning:1.0.1'
 //    implementation ('com.pedropathing:tuning:1.0.1') {exclude group: 'dev.frozenmilk.sinister', module: 'sloth'}
     implementation 'com.pedropathing.ivy:pedro:1.1.1'
+
+    // Complete Panels dashboard, compatible with the FTC SDK 12.0.0 in this project.
+    implementation 'com.bylazar:fullpanels:1.0.20'
 }

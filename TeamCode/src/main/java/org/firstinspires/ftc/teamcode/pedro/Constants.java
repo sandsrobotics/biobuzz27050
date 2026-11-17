@@ -17,11 +17,10 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.RobotConfig;
 
-/** Central PedroPathing hardware and follower configuration for the BioBuzz robot. */
+/** Converts the central robot settings into PedroPathing configuration objects. */
 public final class Constants {
     private Constants() { }
 
-    /** Motor names and directions provided by the Mecanum Tuner. */
     public static final MecanumConfig DRIVETRAIN_CONFIG = new MecanumConfig(c -> {
         c.frontLeftName.set(RobotConfig.FRONT_LEFT_MOTOR);
         c.frontRightName.set(RobotConfig.FRONT_RIGHT_MOTOR);
@@ -34,48 +33,44 @@ public final class Constants {
         c.manualBrakeMode.set(true);
     });
 
-
-    /**
-     * Pinpoint configuration provided by the tuner. Confirm the pod model and validate the
-     * zero offsets against the actual mounting geometry before autonomous movement.
-     */
+    /** Pinpoint values recorded from this robot's prior localization AutoTune. */
     public static final PinpointConfig LOCALIZER_CONFIG = new PinpointConfig(c -> {
-        c.name.set("odo");
-        c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_SWINGARM_POD);
-        c.xPodOffset.set(-3.75);
-        c.yPodOffset.set(0.125);
-        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
-        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
+        c.name.set(RobotConfig.PINPOINT);
+        c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
+        c.xPodOffset.set(0.77558457382082);
+        c.yPodOffset.set(-0.6094160230140987);
+        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
+        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
         c.globalDistanceUnit.set(DistanceUnit.INCH);
         c.offsetUnits.set(DistanceUnit.INCH);
     });
 
-    /** Foresight gains carried over as a provisional baseline, not final robot tuning. */
-    public static final ForesightConfig FORESIGHT_CONFIG = new ForesightConfig(
-            c -> {
-                Controller primaryTranslationalForward = Controller.proportional(0.8306187776190057);
-                Controller secondaryTranslationalForward = Controller.proportional(0.30689144378772193);
-                Controller primaryTranslationalLateral = Controller.proportional(0.45300914286766963);
-                Controller secondaryTranslationalLateral = Controller.proportional(0.16737477366237244);
+    /** Foresight values recorded from this robot's prior Pedro AutoTune. */
+    public static final ForesightConfig FORESIGHT_CONFIG = new ForesightConfig(c -> {
+        Controller primaryForward = Controller.proportional(0.2700634096035219);
+        Controller secondaryForward = Controller.proportional(0.09978121362129358);
+        Controller primaryStrafe = Controller.proportional(1.8848664172851113);
+        Controller secondaryStrafe = Controller.proportional(0.6964077766286013);
 
-                c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));
-                c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));
-
-                c.coast.set(Controller.proportionalFeedforward(0.02524728542955031));
-                c.brake.set(Controller.proportionalFeedforward(0.021460192615117762));
-
-                c.headingFeedback.set(Controller.proportional(2.963376493900179));
-                c.headingBrakeCoefficients.set(Vector2D.cartesian(0.02816165831068919, 0.011413747174135078));
-
-                c.linearBrakeCoefficients.set(Matrix.diag(0.0648118294672404, 0.05794441811551974));
-                c.quadraticBrakeCoefficients.set(Matrix.diag(0.0037506639394725475, 0.003683926504587542));
-
-                c.maxAchievableForwardVelocity.set(40.24364375441296);
-                c.maxAchievableStrafeVelocity.set(33.2339466116786);
-                c.naturalForwardDeceleration.set(23.84485467241273);
-                c.naturalStrafeDeceleration.set(41.45033319928899);
-            }
-    );
+        c.forwardTranslational.set(Controller.piecewise(secondaryForward)
+                .put(2.5, primaryForward));
+        c.strafeTranslational.set(Controller.piecewise(secondaryStrafe)
+                .put(2.5, primaryStrafe));
+        c.coast.set(Controller.proportionalFeedforward(0.009532781279950622));
+        c.brake.set(Controller.proportionalFeedforward(0.00810286408795803));
+        c.headingFeedback.set(Controller.proportional(6.888986279488746));
+        c.headingBrakeCoefficients.set(Vector2D.cartesian(
+                0.05238218401060805, 0.006571389033228161));
+        c.linearBrakeCoefficients.set(Matrix.diag(0.08167383157663453, 0.11921153780870264));
+        c.quadraticBrakeCoefficients.set(Matrix.diag(0.0013993830534930764, 3.725465152997376E-4));
+        c.maxAchievableForwardVelocity.set(79.94289256354337);
+        c.maxAchievableStrafeVelocity.set(61.782452039412284);
+        c.naturalForwardDeceleration.set(36.08066189407658);
+        c.naturalStrafeDeceleration.set(207.02834921608405);
+        c.maxVelocityConstraint.set(60.0);
+        c.maxAccelerationConstraint.set(35.0);
+        c.maxDecelerationConstraint.set(45.0);
+    });
 
     public static Follower create(HardwareMap hardwareMap) {
         return new Follower(

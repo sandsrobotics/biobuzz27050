@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
+import org.firstinspires.ftc.teamcode.RobotConfig;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 import static com.pedropathing.api.Paths.line;
@@ -25,8 +26,11 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 @Autonomous(name = "Pedro: Straight Line Check", group = "Pedro Tuning")
 public class PedroStraightLineTest extends OpMode {
     private final PoseFactory poses = PoseFactory.degrees();
-    private final Pose startPose = poses.of(0, 0, 0);
-    private final Pose testEnd = poses.of(12, 0, 0);
+    private final Pose startPose = poses.of(RobotConfig.LOCAL_TEST_START_X,
+            RobotConfig.LOCAL_TEST_START_Y, RobotConfig.LOCAL_TEST_START_HEADING_DEGREES);
+    private final Pose testEnd = poses.of(
+            RobotConfig.LOCAL_TEST_START_X + RobotConfig.STRAIGHT_LINE_TEST_DISTANCE_INCHES,
+            RobotConfig.LOCAL_TEST_START_Y, RobotConfig.LOCAL_TEST_START_HEADING_DEGREES);
 
     private Follower follower;
 
