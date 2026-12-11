@@ -15,6 +15,8 @@ public class IntakeTestTeleOp extends OpMode {
     private double testPower = RobotConfig.MOTOR_FINDER_DEFAULT_POWER;
     private boolean previousPowerUp;
     private boolean previousPowerDown;
+    private static final double INTAKE_1_SIGN = -1.0;  // motor2B runs negative
+    private static final double INTAKE_2_SIGN = +1.0;  // motor3B runs positive
 
     @Override
     public void init() {

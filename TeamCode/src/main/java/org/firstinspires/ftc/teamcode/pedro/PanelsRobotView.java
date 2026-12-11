@@ -9,6 +9,8 @@ import com.pedropathing.math.Pose;
 
 import org.firstinspires.ftc.teamcode.RobotConfig;
 
+import java.util.List;
+
 /** Small live robot marker and planned route for the Panels field widget. */
 public final class PanelsRobotView {
     private static final FieldManager FIELD = PanelsField.INSTANCE.getField();
@@ -22,11 +24,33 @@ public final class PanelsRobotView {
     }
 
     public static void publish(String alliance, Pose robotPose) {
+        publishRobot(robotPose);
+        publishTeleOpRoute(alliance);
+        FIELD.update();
+        TELEMETRY.addData("Panels field", "Blue = route line; yellow = pickup; green = HIVE; white = robot nose");
+    }
+
+    /** Draws the actual autonomous waypoint chain instead of the legacy TeleOp route. */
+    public static void publishAuto(String alliance, Pose robotPose, List<Pose> waypoints) {
         if (!initialized) {
             FIELD.setOffsets(FieldPresets.INSTANCE.getPEDRO_PATHING());
             initialized = true;
         }
+        boolean blue = "Blue".equalsIgnoreCase(alliance);
+        String routeColor = blue ? "#2979ff" : "#ef5350";
+        FIELD.setStyle("transparent", routeColor, 0.45);
+        if (!waypoints.isEmpty()) {
+            FIELD.moveCursor(waypoints.get(0).x(), waypoints.get(0).y());
+            for (int i = 1; i < waypoints.size(); i++) {
+                FIELD.line(waypoints.get(i).x(), waypoints.get(i).y());
+            }
+        }
+        publishRobot(robotPose);
+        FIELD.update();
+        TELEMETRY.addData("Panels field", "Alliance color = nominal auto waypoints; white = robot nose");
+    }
 
+    private static void publishTeleOpRoute(String alliance) {
         boolean blue = "Blue".equalsIgnoreCase(alliance);
         double startX = blue ? RobotConfig.BLUE_START_X : RobotConfig.RED_START_X;
         double startY = blue ? RobotConfig.BLUE_START_Y : RobotConfig.RED_START_Y;
@@ -48,7 +72,13 @@ public final class PanelsRobotView {
         FIELD.setStyle("#54d6a0", "#14543b", 0.3);
         FIELD.moveCursor(hiveX, hiveY);
         FIELD.circle(2.6);
+    }
 
+    private static void publishRobot(Pose robotPose) {
+        if (!initialized) {
+            FIELD.setOffsets(FieldPresets.INSTANCE.getPEDRO_PATHING());
+            initialized = true;
+        }
         double heading = robotPose.heading();
         double noseX = robotPose.x() + 10.0 * Math.cos(heading);
         double noseY = robotPose.y() + 10.0 * Math.sin(heading);
@@ -58,8 +88,5 @@ public final class PanelsRobotView {
         FIELD.setStyle("transparent", "#111827", 0.8);
         FIELD.moveCursor(robotPose.x(), robotPose.y());
         FIELD.line(noseX, noseY);
-        FIELD.update();
-
-        TELEMETRY.addData("Panels field", "Blue = route line; yellow = pickup; green = HIVE; white = robot nose");
     }
 }

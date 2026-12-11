@@ -4,7 +4,7 @@ Robot code lives under `src/main/java/org/firstinspires/ftc/teamcode` and is gro
 
 - `pedro/` holds the single source of truth for the drive, Pinpoint, and Pedro follower configuration.
 - `RobotConfig.java` holds hardware-map device names, matching the DECODE repo's `Configuration.java` pattern.
-- `opmodes/auto/` holds autonomous routines. Keep each routine declarative and move reusable mechanism actions into subsystem classes.
+- `auto/` holds the autonomous (route data, runner, telemetry); `opmodes/auto/` holds the thin OpModes. See [AUTONOMOUS.md](AUTONOMOUS.md).
 - `subsystems/` is where mechanism code belongs as hardware becomes final. Each subsystem should own its devices and expose small actions such as `intake()`, `stop()`, or `setTarget()`.
 - `opmodes/teleop/` holds the driver controls. `BioBuzzDriveTeleOp` is a robot-centric mecanum drive bring-up OpMode with a slow mode and pose telemetry. Keep gamepad mapping here; do not duplicate motor setup across OpModes.
 

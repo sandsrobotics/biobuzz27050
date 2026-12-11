@@ -18,7 +18,7 @@ In Panels, use **OpMode Control** to select an OpMode and start/stop it. Open th
 
 The current TeleOp starts with Blue selected. While the OpMode is still in **INIT**, press gamepad 1 **A** to select Red or **B** to select Blue. Put the robot at that alliance's wall start, point the intake/front into the field, then press START. TeleOp resets the Pinpoint pose to that selected start, so placement matters. The live field pose is an odometry estimate; the plotted route is the configured plan.
 
-For autonomous, select **BioBuzz Auto: Blue** or **BioBuzz Auto: Red** on the Driver Station or Panels. Place it at the matching start pose in [the coordinate sheet](BIOBUZZ_AUTO_ROUTE_COORDINATES.md), with its intake/front facing into the field, then press START once. It follows the pickup and HIVE waypoints, collects for one second, spins up, and feeds for five seconds.
+For autonomous, select **BioBuzz Auto: Blue** or **BioBuzz Auto: Red** on the Driver Station or Panels. Place it at the matching start pose shown in telemetry and listed in [the coordinate sheet](BIOBUZZ_AUTO_ROUTE_COORDINATES.md), then press START once. The current base starts red at `(59.25, 14, 90°)` and blue at `(84.75, 130, 270°)`; it runs the garden, flower, Hive, loading-zone, and park route with timed mechanism steps. The base may skip optional route blocks to preserve time for parking.
 
 Panels can select OpModes and display the connected gamepads when its Gamepad widget is enabled. Keep the Driver Station connected as the event safety controller; use its STOP control immediately if the robot moves unexpectedly.
 

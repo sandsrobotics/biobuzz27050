@@ -10,6 +10,7 @@ import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
@@ -18,20 +19,28 @@ import org.firstinspires.ftc.teamcode.RobotConfig;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.PanelsRobotView;
 import org.firstinspires.ftc.teamcode.subsystems.AuxiliaryMotors;
+import org.firstinspires.ftc.teamcode.subsystems.LauncherSpeed;
 import org.firstinspires.ftc.teamcode.subsystems.TurretAim;
 
 import static com.pedropathing.api.Paths.line;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
-/** Driver practice: manual mecanum drive, four auxiliary motors, and short Pedro path macros. */
+/** One-controller mecanum drive, signed intake pair, launcher, and Pedro path macros. */
 @TeleOp(name = "StartTeleOp", group = "BioBuzz")
 public class BioBuzzDriveTeleOp extends OpMode {
+    private static final double MECHANISM_TRIGGER_THRESHOLD = 0.05;
+    private static final double SHOOT_TRIGGER_THRESHOLD = 0.10;
+
     private Follower follower;
     private AuxiliaryMotors auxiliaryMotors;
     private Limelight3A limelight;
     private TurretAim turretAim;
     private Command activePath;
+    private final ElapsedTime launcherSpinTimer = new ElapsedTime();
+    private boolean launcherWasRunning;
+    private boolean launcherPreSpin;
+    private boolean previousPreSpinButton;
     private boolean previousDpadUp;
     private boolean previousDpadDown;
     private boolean previousDpadLeft;
@@ -68,11 +77,13 @@ public class BioBuzzDriveTeleOp extends OpMode {
         telemetry.addData("Turret actuator", "%s (%s)", turretAim.deviceName(),
                 turretAim.isAvailable() ? "ready" : "not mapped by a name containing turret");
         if (!turretAim.isAvailable()) telemetry.addData("Mapped actuators", turretAim.mapSummary());
-        telemetry.addLine("Gamepad 1 right stick X rotates chassis; mapped turret tracks HIVE tags");
-        telemetry.addLine("Gamepad 2 right trigger intakes and shoots with field-position speed assist");
-        telemetry.addData("Launcher pair", "%s + %s; gamepad 2 A/X = forward/reverse",
-                RobotConfig.LAUNCHER_MOTOR_1, RobotConfig.LAUNCHER_MOTOR_2);
-        telemetry.addData("Intake pair", "%s + %s; gamepad 2 d-pad up/down = forward/reverse",
+        telemetry.addLine("ONE CONTROLLER: left trigger intakes; right trigger shoots (auto feeds after spin-up)");
+        telemetry.addLine("You can drive and use intake/shoot triggers together");
+        telemetry.addLine("Y toggles launcher pre-spin; right bumper reverses intake; B reverses launcher");
+        telemetry.addData("Launcher pair / direction sign", "%s + %s / %.0f",
+                RobotConfig.LAUNCHER_MOTOR_1, RobotConfig.LAUNCHER_MOTOR_2,
+                RobotConfig.LAUNCHER_DIRECTION_SIGN);
+        telemetry.addData("Intake pair / intake command signs", "%s - / %s +",
                 RobotConfig.INTAKE_MOTOR_1, RobotConfig.INTAKE_MOTOR_2);
         telemetry.addData("Gamepad 1 D-pad / A", "%.0fin moves and square; X cancels",
                 RobotConfig.TELEOP_PATH_DISTANCE_INCHES);
@@ -93,6 +104,7 @@ public class BioBuzzDriveTeleOp extends OpMode {
         telemetry.addData("Selected alliance", allianceName);
         telemetry.addLine("A = Red, B = Blue. Set robot against chosen wall, centered on Y=72 seam.");
         telemetry.addLine("Place the front of the robot pointing inward toward the field center.");
+        telemetry.addLine("After START: left trigger intake, right trigger shoot/feed; sticks still drive.");
         PanelsRobotView.publish(allianceName, follower.pose());
         PanelsRobotView.telemetry().addData("Selected alliance", allianceName);
         PanelsRobotView.telemetry().addData("Start pose", String.format("%.0f, %.0f, %.0f deg",
@@ -104,6 +116,9 @@ public class BioBuzzDriveTeleOp extends OpMode {
     public void start() {
         follower.setPose(startPose());
         follower.update();
+        launcherPreSpin = false;
+        launcherWasRunning = false;
+        launcherSpinTimer.reset();
     }
 
     private Pose startPose() {
@@ -162,17 +177,37 @@ public class BioBuzzDriveTeleOp extends OpMode {
         double tagDistance = targetVisible ? distanceToTagInches(hiveTag) : Double.NaN;
         double shotDistance = Double.isFinite(tagDistance) && tagDistance > 0.0
                 ? tagDistance : distanceToHiveCenter(pose);
-        double trigger = gamepad2.right_trigger;
-        double launcherPower;
-        double intakePower;
-        if (trigger > 0.05) {
-            launcherPower = interpolatedShotPower(shotDistance);
-            intakePower = trigger;
+        boolean shootRequested = gamepad1.right_trigger > SHOOT_TRIGGER_THRESHOLD;
+        double manualIntake = gamepad1.left_trigger > MECHANISM_TRIGGER_THRESHOLD
+                ? gamepad1.left_trigger : 0.0;
+
+        boolean preSpinButton = gamepad1.y;
+        if (preSpinButton && !previousPreSpinButton) launcherPreSpin = !launcherPreSpin;
+        previousPreSpinButton = preSpinButton;
+
+        boolean reverseLauncher = gamepad1.b;
+        double launcherRpm = reverseLauncher ? -RobotConfig.TELEOP_LAUNCHER_REVERSE_RPM
+                : (shootRequested || launcherPreSpin ? LauncherSpeed.targetRpmForDistance(shotDistance) : 0.0);
+        if (launcherRpm > 0.0) {
+            if (!launcherWasRunning) launcherSpinTimer.reset();
+            launcherWasRunning = true;
         } else {
-            launcherPower = buttonAxis(gamepad2.a, gamepad2.x);
-            intakePower = buttonAxis(gamepad2.dpad_up, gamepad2.dpad_down);
+            launcherWasRunning = false;
         }
-        auxiliaryMotors.setMechanismPowers(launcherPower, intakePower);
+
+        boolean feedReady = shootRequested && launcherRpm > 0.0
+                && launcherSpinTimer.seconds() >= RobotConfig.AUTO_SHOOTER_SPINUP_SECONDS;
+        double intakePower;
+        if (shootRequested) {
+            // The same roller pair handles collection and feeding. Keep it running while shooting;
+            // a held left trigger can request more power during launcher spin-up.
+            intakePower = Math.max(manualIntake, feedReady ? RobotConfig.AUTO_FEED_POWER : 0.0);
+        } else if (gamepad1.right_bumper && manualIntake == 0.0) {
+            intakePower = -1.0;
+        } else {
+            intakePower = manualIntake;
+        }
+        auxiliaryMotors.setMechanism(launcherRpm, intakePower);
 
         telemetry.addData("Drive mode", gamepad1.left_bumper ? "Slow" : "Full");
         telemetry.addData("X (in)", pose.x());
@@ -182,13 +217,22 @@ public class BioBuzzDriveTeleOp extends OpMode {
         telemetry.addData("Follower mode", follower.mode());
         telemetry.addData("Gamepad 1 input", "forward %.2f, strafe %.2f, turn %.2f",
                 forwardInput, lateralInput, turnInput);
-        telemetry.addData("Launcher / intake power", "%.0f%% / %.0f%%",
-                launcherPower * 100.0, intakePower * 100.0);
+        telemetry.addData("Launcher target / intake command", "%.0f RPM / %.0f%%",
+                launcherRpm, intakePower * 100.0);
+        telemetry.addData("Launcher actual RPM / intake motor powers", auxiliaryMotors.speedSummary());
+        telemetry.addData("Intake signs", "%s %.2f / %s %.2f",
+                RobotConfig.INTAKE_MOTOR_1, -intakePower,
+                RobotConfig.INTAKE_MOTOR_2, intakePower);
+        telemetry.addData("Shot / feed / pre-spin", "%s / %s / %s",
+                shootRequested ? "held" : "off", feedReady ? "feeding" : "spin-up / off",
+                launcherPreSpin ? "on" : "off");
+        telemetry.addData("Spin-up seconds", "%.1f / %.1f", launcherSpinTimer.seconds(),
+                RobotConfig.AUTO_SHOOTER_SPINUP_SECONDS);
         telemetry.addData("Hive tag / aim", targetVisible ? "%d; tx %.1f°, turret %s" : "not detected; turret stopped",
                 targetVisible ? hiveTag.getFiducialId() : 0, targetTx,
                 turretAim.isAvailable() ? turretAim.deviceName() : "unmapped");
-        telemetry.addData("Shot range / selected speed", "%.1f in / %.0f%%",
-                shotDistance, interpolatedShotPower(shotDistance) * 100.0);
+        telemetry.addData("Shot range / selected speed", "%.1f in / %.0f RPM",
+                shotDistance, LauncherSpeed.targetRpmForDistance(shotDistance));
         PanelsRobotView.telemetry().addData("Alliance", allianceName);
         PanelsRobotView.telemetry().addData("Drive / action", driveAction);
         PanelsRobotView.telemetry().addData("Robot pose", String.format("%.1f, %.1f, %.1f deg",
@@ -196,8 +240,9 @@ public class BioBuzzDriveTeleOp extends OpMode {
         PanelsRobotView.telemetry().addData("Limelight", limelight == null ? "not mapped" :
                 (targetVisible ? "HIVE tag " + hiveTag.getFiducialId() + ", tx "
                         + String.format("%.1f deg", targetTx) : "no HIVE tag detected"));
-        PanelsRobotView.telemetry().addData("Shooter / intake", String.format("%.0f%% / %.0f%%",
-                launcherPower * 100.0, intakePower * 100.0));
+        PanelsRobotView.telemetry().addData("Shooter target / intake", String.format("%.0f RPM / %.0f%%",
+                launcherRpm, intakePower * 100.0));
+        PanelsRobotView.telemetry().addData("Launcher actual RPM", auxiliaryMotors.speedSummary());
         PanelsRobotView.telemetry().update(telemetry);
     }
 
@@ -248,16 +293,6 @@ public class BioBuzzDriveTeleOp extends OpMode {
         if (target == null || target.getPosition() == null) return Double.NaN;
         Position position = target.getPosition().toUnit(DistanceUnit.INCH);
         return Math.sqrt(position.x * position.x + position.y * position.y + position.z * position.z);
-    }
-
-    private double interpolatedShotPower(double distanceInches) {
-        double fraction = (distanceInches - RobotConfig.TELEOP_SHOT_NEAR_DISTANCE_INCHES)
-                / (RobotConfig.TELEOP_SHOT_FAR_DISTANCE_INCHES
-                - RobotConfig.TELEOP_SHOT_NEAR_DISTANCE_INCHES);
-        fraction = clip(fraction, 0.0, 1.0);
-        double power = RobotConfig.TELEOP_SHOT_NEAR_POWER
-                + fraction * (RobotConfig.TELEOP_SHOT_FAR_POWER - RobotConfig.TELEOP_SHOT_NEAR_POWER);
-        return Math.min(RobotConfig.TELEOP_SHOT_MAX_POWER, power);
     }
 
     private double clip(double value, double minimum, double maximum) {
