@@ -18,12 +18,14 @@ field center. Path geometry is unchanged from `paths/BioBuzz_Red_Auto.pp`.
 |---|---|
 | `opmodes/auto/route/BioBuzzRoute.java` | **Edit the route here:** drive points, step order, mechanism actions, and waits. |
 | `RobotConfig.java` | **Edit settings here:** speeds, time limits, hardware names, launcher and intake values. |
+| `opmodes/auto/route/RouteModel.java` | Shared route pieces: legs, steps, blocks, and Red/Blue conversion. Usually leave this alone. |
+| `opmodes/auto/route/RoutePlanning.java` | Park choice and time estimates. Usually leave this alone. |
 | `opmodes/auto/BioBuzzAutoBase, Red, Blue` | FTC entry points. Red and Blue use the same route. |
 | `opmodes/auto/run/AutoController.java` | Runs the auto. Its clearly marked sections handle driving, route steps, launcher/intake, Pinpoint checks, and status display. |
 
-The route and the pieces it uses (drive legs, steps, red/blue conversion, parking, and time checks)
-live together in `BioBuzzRoute.java`. The program and its supporting code live together in
-`AutoController.java`. Those are the two main files to look at.
+`BioBuzzRoute.java` is short and has one named method for each route block. Open a block method to
+see and edit its drive steps. Route data is kept in `RouteModel.java`; park and timing rules are in
+`RoutePlanning.java`. You normally do not need to edit those two files.
 
 ## What changed from the old auto, and why
 

@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.opmodes.auto;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
-import org.firstinspires.ftc.teamcode.opmodes.auto.route.BioBuzzRoute.Alliance;
+import org.firstinspires.ftc.teamcode.opmodes.auto.route.RouteModel.Alliance;
 import org.firstinspires.ftc.teamcode.opmodes.auto.run.AutoController;
 
 /**
