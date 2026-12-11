@@ -2,23 +2,13 @@ package org.firstinspires.ftc.teamcode.opmodes.auto;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
-import org.firstinspires.ftc.teamcode.opmodes.auto.route.Alliance;
+import org.firstinspires.ftc.teamcode.opmodes.auto.route.BioBuzzRoute.Alliance;
 import org.firstinspires.ftc.teamcode.opmodes.auto.run.AutoController;
 
 /**
- * The BioBuzz autonomous OpMode. Red and Blue are one-line subclasses that only say which alliance
- * they are; everything else lives in the {@code auto} package:
- *
- * <pre>
- *   route/BioBuzzRoute.java   what the robot does (edit this to change the route)
- *   run/AutoController.java       wires everything together and runs the loop
- *   run/RouteRunner.java          plays the route, decides when steps end, parks on time
- *   run/PathBuilder.java          hands the route's legs to Pedro
- *   run/AutoMechanisms.java       launcher and intake commands
- *   run/AutoDashboard.java        telemetry and loop-time readout
- * </pre>
- *
- * This class is only the FTC lifecycle. See TeamCode/AUTONOMOUS.md for the overview.
+ * FTC lifecycle adapter for Red and Blue autonomous. Normal edits belong in two places:
+ * {@code route/BioBuzzRoute.java} for the route and {@code RobotConfig.java} for tuning values.
+ * {@code run/AutoController.java} runs the auto and contains its supporting implementation.
  */
 public abstract class BioBuzzAutoBase extends OpMode {
     protected abstract Alliance alliance();
