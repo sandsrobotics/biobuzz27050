@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.opmodes.auto;
+package org.firstinspires.ftc.teamcode.opmodes.auto.run;
 
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;

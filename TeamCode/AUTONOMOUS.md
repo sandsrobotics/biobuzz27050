@@ -1,4 +1,13 @@
-# BioBuzz autonomous
+# BioBuzz autonomous: quick map
+
+You only need to edit two files for normal tuning:
+
+1. `RobotConfig.java` — robot settings such as speeds, time limits, launcher RPM, and intake power.
+2. `opmodes/auto/route/BioBuzzRoute.java` — where the robot drives, what each step does, and how
+   long it waits.
+
+The other files run the route and show status. Leave them alone when you are just changing paths or
+testing settings.
 
 One route, written once in red coordinates; blue is the same route rotated 180 degrees about the
 field center. Path geometry is unchanged from `paths/BioBuzz_Red_Auto.pp`.
@@ -7,17 +16,22 @@ field center. Path geometry is unchanged from `paths/BioBuzz_Red_Auto.pp`.
 
 | File (`src/main/java/org/firstinspires/ftc/teamcode/...`) | Job |
 |---|---|
-| `opmodes/auto/route/BioBuzzRoute.java` | **The route. Edit this to change what the robot does.** |
-| `opmodes/auto/route/Leg, Step, Block, Route` | Plain data: legs make a step, steps make a block. No robot code. |
-| `opmodes/auto/route/Alliance.java` | Red/blue mirroring. |
-| `opmodes/auto/route/ParkPlanner.java` | Picks the park drive from where the robot actually is. |
-| `opmodes/auto/route/TimeGuard.java`, `RouteTiming.java` | Decides whether another block fits in the 30 s auto. |
-| `opmodes/auto/RouteRunner.java` | Plays the route: starts steps, detects when they end, parks on time. |
-| `opmodes/auto/PathBuilder.java` | Hands legs to Pedro (the only place route numbers meet Pedro). |
-| `opmodes/auto/AutoMechanisms.java` | Launcher / intake commands for the current step. |
-| `opmodes/auto/AutoDashboard.java` | Telemetry, throttled, plus a loop-time readout. |
-| `opmodes/auto/AutoController.java` | Wires it together; defines the loop order. |
-| `opmodes/auto/BioBuzzAutoBase, Red, Blue` | FTC OpModes (thin). |
+| `opmodes/auto/route/BioBuzzRoute.java` | **Edit the route here:** drive points, step order, mechanism actions, and waits. |
+| `RobotConfig.java` | **Edit settings here:** speeds, time limits, hardware names, launcher and intake values. |
+| `opmodes/auto/BioBuzzAutoBase, Red, Blue` | FTC entry points. Red and Blue use the same route. |
+| `opmodes/auto/route/Leg, Step, Block, Route` | Route building pieces. A leg is one drive, steps group into blocks. |
+| `opmodes/auto/route/Alliance.java` | Rotates the red route for blue. |
+| `opmodes/auto/route/ParkPlanner.java` | Chooses how to drive to the park spot. |
+| `opmodes/auto/route/TimeGuard.java`, `RouteTiming.java` | Estimates whether another block fits in the 30 s auto. |
+| `opmodes/auto/run/AutoController.java` | Starts and updates the autonomous program. |
+| `opmodes/auto/run/RouteRunner.java` | Moves through route steps and handles parking. |
+| `opmodes/auto/run/PathBuilder.java` | Turns the route's points into Pedro drive paths. |
+| `opmodes/auto/run/AutoMechanisms.java` | Runs the launcher and intake for each step. |
+| `opmodes/auto/run/AutoDashboard.java` | Shows pose, step, faults, and timing on Driver Station and Panels. |
+| `opmodes/auto/run/PinpointHealth.java` | Checks the Pinpoint before the robot moves. |
+
+The auto folder has three parts: selectable FTC modes at the top, the route in `route/`, and
+supporting code in `run/`.
 
 ## What changed from the old auto, and why
 
