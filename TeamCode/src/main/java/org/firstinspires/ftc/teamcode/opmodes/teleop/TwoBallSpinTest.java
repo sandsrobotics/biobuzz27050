@@ -33,10 +33,13 @@ import android.util.Size;
  *   A           - toggle motor on / off
  *   dpad up/down    - target RPM +/- 100
  *   dpad right/left - target RPM +/- 10
+ *   X           - toggle MOTOR_IN on / off (starts off)
+ *   Y           - toggle MOTOR_TRANS on / off (starts off)
  *   B           - reverse direction
  *   left bumper / left trigger   - MOTOR_IN RPM +/- 50
  *   right bumper / right trigger - MOTOR_TRANS RPM +/- 50
- *   back        - stop and reset all targets to 0
+ *   start       - tap to pause all motors, tap again to resume
+ *   back        - tap to stop and zero all targets, tap again to restore them
  *
  * Color sensor: REV Color Sensor V3 on I2C bus 1, configured as "color". Servo 0 is
  * configured as "servo0". Yellow (pollen) -> POLLEN_POS; blue or red (nectar) -> NECTAR_POS;
@@ -51,12 +54,12 @@ public class TwoBallSpinTest extends LinearOpMode {
 
     static final String MOTORLAUNCHA = "motor0";
     static final String MOTORLAUNCHB = "motor1";
-    static final String MOTOR_IN = "motor2";
-    static final String MOTOR_TRANS = "motor3";
+    static final String MOTOR_IN = "motor3";
+    static final String MOTOR_TRANS = "motor2";
     // Encoder ticks per rev and max RPM for the 1150 RPM motors (MOTOR_IN, MOTOR_TRANS)
     static final double TICKS_PER_REV_1150 = 145.1;
     static final double MAX_RPM_1150 = 1150;
-    static final int INITIAL_RPM_1150 = 500;
+    static final int INITIAL_RPM_1150 = 300;
     static final int STEP_1150 = 50;
     // Encoder ticks per output-shaft revolution (28 = bare goBILDA 6000 RPM motor)
     static final double TICKS_PER_REV = 28.0;
@@ -98,7 +101,7 @@ public class TwoBallSpinTest extends LinearOpMode {
     public void runOpMode() {
         DcMotorEx motor = hardwareMap.get(DcMotorEx.class, MOTORLAUNCHA);
 //        motor.setMode(DcMotorEx.RunMode.STOP_AND_RESET_ENCODER);
-        motor.setDirection(DcMotorEx.Direction.REVERSE);
+        motor.setDirection(DcMotorEx.Direction.FORWARD);
         motor.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.BRAKE);
         motor.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
         motor.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, launchSpinPID);
@@ -116,7 +119,7 @@ public class TwoBallSpinTest extends LinearOpMode {
         motorIn.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
 
         DcMotorEx motorTrans = hardwareMap.get(DcMotorEx.class, MOTOR_TRANS);
-        motorTrans.setDirection(DcMotorEx.Direction.FORWARD);
+        motorTrans.setDirection(DcMotorEx.Direction.REVERSE);
         motorTrans.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.BRAKE);
         motorTrans.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
 
@@ -138,6 +141,11 @@ public class TwoBallSpinTest extends LinearOpMode {
         int targetRpm = 1700;
         int inRpm = INITIAL_RPM_1150;
         int transRpm = INITIAL_RPM_1150;
+        boolean inOn = false, transOn = false;
+        boolean pX = false, pY = false, pStart = false;
+        boolean paused = false;
+        boolean pBack = false, zeroed = false, sOn = false, sInOn = false, sTransOn = false;
+        int sTarget = 0, sIn = 0, sTrans = 0;
         boolean pLB = false, pRB = false, pLT = false, pRT = false;
 
         // previous button states for edge detection
@@ -171,6 +179,13 @@ public class TwoBallSpinTest extends LinearOpMode {
             boolean left = pad1.dpad_left, right = pad1.dpad_right;
 
             if (a && !pA) on = !on;
+            boolean x = pad1.x, y = pad1.y;
+            if (x && !pX) inOn = !inOn;
+            if (y && !pY) transOn = !transOn;
+            pX = x; pY = y;
+            boolean start = pad1.start;
+            if (start && !pStart) paused = !paused;
+            pStart = start;
 //            if (b && !pB) {
 //                reversed = !reversed;
 //                motor.setDirection(reversed ? DcMotorEx.Direction.REVERSE : DcMotorEx.Direction.FORWARD);
@@ -186,28 +201,43 @@ public class TwoBallSpinTest extends LinearOpMode {
             if (rb && !pRB) transRpm += STEP_1150;
             if (rt && !pRT) transRpm -= STEP_1150;
             pLB = lb; pLT = lt; pRB = rb; pRT = rt;
-            if (pad1.back) {
-                on = false;
-                targetRpm = 0;
-                inRpm = 0;
-                transRpm = 0;
+            boolean back = pad1.back;
+            if (back && !pBack) {
+                if (!zeroed) {
+                    sOn = on; sInOn = inOn; sTransOn = transOn;
+                    sTarget = targetRpm; sIn = inRpm; sTrans = transRpm;
+                    on = false; inOn = false; transOn = false;
+                    targetRpm = 0; inRpm = 0; transRpm = 0;
+                } else {
+                    on = sOn; inOn = sInOn; transOn = sTransOn;
+                    targetRpm = sTarget; inRpm = sIn; transRpm = sTrans;
+                }
+                zeroed = !zeroed;
             }
+            pBack = back;
             pA = a; pB = b; pUp = up; pDown = down; pLeft = left; pRight = right;
 
             targetRpm = (int) Math.max(0, Math.min(MAX_RPM, targetRpm));
             inRpm = (int) Math.max(0, Math.min(MAX_RPM_1150, inRpm));
             transRpm = (int) Math.max(0, Math.min(MAX_RPM_1150, transRpm));
 
+            if (paused) {
+                motor.setPower(0);
+                motor1.setPower(0);
+                motorIn.setPower(0);
+                motorTrans.setPower(0);
+            } else {
             if (on) {
                 motor.setVelocity(targetRpm * TICKS_PER_REV / 60.0);
                 motor1.setVelocity(targetRpm * TICKS_PER_REV / 60.0);
-                motorIn.setVelocity(inRpm * TICKS_PER_REV_1150 / 60.0);
-                motorTrans.setVelocity(transRpm * TICKS_PER_REV_1150 / 60.0);
             } else {
-                motorIn.setPower(0);
-                motorTrans.setPower(0);
                 motor.setPower(0);
                 motor1.setPower(0);
+            }
+            if (inOn) motorIn.setVelocity(inRpm * TICKS_PER_REV_1150 / 60.0);
+            else motorIn.setPower(0);
+            if (transOn) motorTrans.setVelocity(transRpm * TICKS_PER_REV_1150 / 60.0);
+            else motorTrans.setPower(0);
             }
 
             // Color -> servo. I2C reads are slow, so only read every COLOR_LOOP_INTERVAL loops,
@@ -229,18 +259,25 @@ public class TwoBallSpinTest extends LinearOpMode {
                 }
             }
 
-            telemetry.addLine("=== Motor RPM Test ===");
-            telemetry.addLine("A on/off | dpad U/D +-100, R/L +-10 | back stop");
+//            telemetry.addLine("=== Motor RPM Test ===");
+            telemetry.addLine("A: launcher on/off | dpad U/D +-100, R/L +-10");
+            telemetry.addLine("X: intake on/off | LB/LT: intake RPM +50/-50 ");
+            telemetry.addLine("Y: transfer on/off | RB/RT: transfer RPM +50/-50");
+            telemetry.addLine("START = pause all | BACK = stop all");
+            telemetry.addLine("-----------------------------------------");
+            telemetry.addData("Paused", paused ? "PAUSED (tap START to resume)" : "no");
             telemetry.addData("State", on ? "ON" : "OFF");
 //            telemetry.addData("Direction", reversed ? "REVERSE" : "FORWARD");
             telemetry.addData("Target RPM", targetRpm);
             telemetry.addData("Actual RPM front", "%.0f", Math.abs(motor.getVelocity()) * 60.0 / TICKS_PER_REV);
             telemetry.addData("Actual RPM back", "%.0f", Math.abs(motor1.getVelocity()) * 60.0 / TICKS_PER_REV);
-            telemetry.addData("Target RPM In", inRpm);
-            telemetry.addData("Actual RPM In", "%.0f", Math.abs(motorIn.getVelocity()) * 60.0 / TICKS_PER_REV_1150);
+            telemetry.addData("Intake (X)", inOn ? "ON" : "OFF");
+            telemetry.addData("Trans (Y)", transOn ? "ON" : "OFF");
+            telemetry.addData("Target RPM Intake", inRpm);
+            telemetry.addData("Actual RPM Intake", "%.0f", Math.abs(motorIn.getVelocity()) * 60.0 / TICKS_PER_REV_1150);
             telemetry.addData("Target RPM Trans", transRpm);
             telemetry.addData("Actual RPM Trans", "%.0f", Math.abs(motorTrans.getVelocity()) * 60.0 / TICKS_PER_REV_1150);
-            telemetry.addData("Ticks/rev", TICKS_PER_REV);
+//            telemetry.addData("Ticks/rev", TICKS_PER_REV);
             telemetry.addData("HSV Top", "%.0f / %.2f / %.2f", hsvTop[0], hsvTop[1], hsvTop[2]);
             telemetry.addData("Color Top", seenTop);
             telemetry.addData("----------------------",0);
