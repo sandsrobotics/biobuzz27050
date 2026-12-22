@@ -35,7 +35,7 @@ import android.util.Size;
  *   dpad right/left - target RPM +/- 10
  *   X           - toggle MOTOR_IN on / off (starts off)
  *   Y           - toggle MOTOR_TRANS on / off (starts off)
- *   B           - reverse direction
+ *   B           - tap to open / close the gate (gateServoR and gateServoL)
  *   left bumper / left trigger   - MOTOR_IN RPM +/- 50
  *   right bumper / right trigger - MOTOR_TRANS RPM +/- 50
  *   start       - tap to pause all motors, tap again to resume
@@ -59,7 +59,8 @@ public class TwoBallSpinTest extends LinearOpMode {
     // Encoder ticks per rev and max RPM for the 1150 RPM motors (MOTOR_IN, MOTOR_TRANS)
     static final double TICKS_PER_REV_1150 = 145.1;
     static final double MAX_RPM_1150 = 1150;
-    static final int INITIAL_RPM_1150 = 300;
+    static final int INITIAL_RPM_INTAKE = 350;
+    static final int INITIAL_RPM_TRANSFER = 550;
     static final int STEP_1150 = 50;
     // Encoder ticks per output-shaft revolution (28 = bare goBILDA 6000 RPM motor)
     static final double TICKS_PER_REV = 28.0;
@@ -74,13 +75,22 @@ public class TwoBallSpinTest extends LinearOpMode {
     static final int CAMERA_STREAM_FPS = 15;
 
     static final String SERVO_NAME = "servo0";
+    static final String RIGHT_GATE = "servo2";
+    static final String LEFT_GATE = "servo3";
 
     // Time (ms) for the servo to travel its full range, used by ZZ_ServoSSR to estimate move completion
     static final int SERVO_SWEEP_MS = 1000;  // TBD
+    static final int GATE_SWEEP_MS = 1000;  // TBD
 
-    // TBD servo positions (0..1) - tune on the robot
+    // servo positions (0..1) - tune on the robot
     static final double POLLEN_POS = 0.684;
     static final double NECTAR_POS = 0.360;  // TBD
+
+    // servo positions (2,3) Right and Left gate
+    static final double RIGHT_GATE_OPEN = 0.343;
+    static final double RIGHT_GATE_CLOSED = 0.240;
+    static final double LEFT_GATE_OPEN = 0.2; //0.578;
+    static final double LEFT_GATE_CLOSED = 0.44; //0.666;
 
     // Color classification (hue in degrees, 0-360). Tune on the robot.
     static final float MIN_SATURATION = 0.4f;  // below this the reading is treated as "no color"
@@ -129,6 +139,11 @@ public class TwoBallSpinTest extends LinearOpMode {
         colorSensorBottom.setGain(2);
         ZZ_ServoSSR servo = new ZZ_ServoSSR(hardwareMap.get(Servo.class, SERVO_NAME))
                 .setSweepTime(SERVO_SWEEP_MS);
+        ZZ_ServoSSR gateServoR = new ZZ_ServoSSR(hardwareMap.get(Servo.class, RIGHT_GATE))
+                .setSweepTime(GATE_SWEEP_MS);
+        ZZ_ServoSSR gateServoL = new ZZ_ServoSSR(hardwareMap.get(Servo.class, LEFT_GATE))
+                .setSweepTime(GATE_SWEEP_MS);
+
         String servoState = "unset";
         Seen seenTop = Seen.NONE;
         Seen seenBottom = Seen.NONE;
@@ -138,9 +153,10 @@ public class TwoBallSpinTest extends LinearOpMode {
 
         boolean on = false;
         boolean reversed = true;
-        int targetRpm = 1700;
-        int inRpm = INITIAL_RPM_1150;
-        int transRpm = INITIAL_RPM_1150;
+        boolean gateOpen = false;  // assumed closed at start; first B tap opens
+        int targetRpm = 1750;
+        int inRpm = INITIAL_RPM_INTAKE;
+        int transRpm = INITIAL_RPM_TRANSFER;
         boolean inOn = false, transOn = false;
         boolean pX = false, pY = false, pStart = false;
         boolean paused = false;
@@ -186,10 +202,11 @@ public class TwoBallSpinTest extends LinearOpMode {
             boolean start = pad1.start;
             if (start && !pStart) paused = !paused;
             pStart = start;
-//            if (b && !pB) {
-//                reversed = !reversed;
-//                motor.setDirection(reversed ? DcMotorEx.Direction.REVERSE : DcMotorEx.Direction.FORWARD);
-//            }
+            if (b && !pB) {
+                gateOpen = !gateOpen;
+                gateServoR.setPosition(gateOpen ? RIGHT_GATE_OPEN : RIGHT_GATE_CLOSED);
+                gateServoL.setPosition(gateOpen ? LEFT_GATE_OPEN : LEFT_GATE_CLOSED);
+            }
             if (up && !pUp) targetRpm += LARGE_STEP;
             if (down && !pDown) targetRpm -= LARGE_STEP;
             if (right && !pRight) targetRpm += SMALL_STEP;
@@ -263,6 +280,7 @@ public class TwoBallSpinTest extends LinearOpMode {
             telemetry.addLine("A: launcher on/off | dpad U/D +-100, R/L +-10");
             telemetry.addLine("X: intake on/off | LB/LT: intake RPM +50/-50 ");
             telemetry.addLine("Y: transfer on/off | RB/RT: transfer RPM +50/-50");
+            telemetry.addData("B gate open/close", gateOpen ? "OPEN" : "CLOSED");
             telemetry.addLine("START = pause all | BACK = stop all");
             telemetry.addLine("-----------------------------------------");
             telemetry.addData("Paused", paused ? "PAUSED (tap START to resume)" : "no");
@@ -273,6 +291,7 @@ public class TwoBallSpinTest extends LinearOpMode {
             telemetry.addData("Actual RPM back", "%.0f", Math.abs(motor1.getVelocity()) * 60.0 / TICKS_PER_REV);
             telemetry.addData("Intake (X)", inOn ? "ON" : "OFF");
             telemetry.addData("Trans (Y)", transOn ? "ON" : "OFF");
+            telemetry.addData("Gate (B)", gateOpen ? "OPEN" : "CLOSED");
             telemetry.addData("Target RPM Intake", inRpm);
             telemetry.addData("Actual RPM Intake", "%.0f", Math.abs(motorIn.getVelocity()) * 60.0 / TICKS_PER_REV_1150);
             telemetry.addData("Target RPM Trans", transRpm);
@@ -283,7 +302,6 @@ public class TwoBallSpinTest extends LinearOpMode {
             telemetry.addData("----------------------",0);
             telemetry.addData("HSV Bot", "%.0f / %.2f / %.2f", hsvBot[0], hsvBot[1], hsvBot[2]);
             telemetry.addData("Color Bot", seenBottom);
-
             telemetry.addData("Servo set to", servoState + (servo.isDone() ? " (done)" : " (moving)"));
             telemetry.update();
 
