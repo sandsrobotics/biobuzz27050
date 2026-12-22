@@ -27,7 +27,7 @@ import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
 /** One-controller mecanum drive, signed intake pair, launcher, and Pedro path macros. */
-@TeleOp(name = "StartTeleOp", group = "BioBuzz")
+@TeleOp(name = "BioBuzzDriveTeleOp", group = "BioBuzz")
 public class BioBuzzDriveTeleOp extends OpMode {
     private static final double MECHANISM_TRIGGER_THRESHOLD = 0.05;
     private static final double SHOOT_TRIGGER_THRESHOLD = 0.10;
@@ -136,8 +136,8 @@ public class BioBuzzDriveTeleOp extends OpMode {
         Scheduler.execute();
 
         double forwardInput = applyDeadband(-gamepad1.left_stick_y);
-        double lateralInput = applyDeadband(gamepad1.left_stick_x);
-        double turnInput = applyDeadband(gamepad1.right_stick_x);
+        double lateralInput = applyDeadband(-gamepad1.left_stick_x);
+        double turnInput = applyDeadband(-gamepad1.right_stick_x);
         LLResult vision = limelight == null ? null : limelight.getLatestResult();
         LLResultTypes.FiducialResult hiveTag = findLargestHiveTag(vision);
         boolean targetVisible = hiveTag != null;

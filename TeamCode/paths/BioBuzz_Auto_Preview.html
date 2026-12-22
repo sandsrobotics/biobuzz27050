@@ -92,16 +92,16 @@
 (() => {
   const routes = {
     red: { color: '#ff6b6b', marker: 'arrowRed', points: [
-      {x:59.25,y:14,h:90,label:'Red start'}, {x:59.25,y:20,h:180}, {x:50.25,y:10,h:180}, {x:11.5,y:10,h:180},
-      {x:20,y:14,h:180}, {x:59.25,y:126,h:270,label:'Far Hive'}, {x:18,y:108,h:180}, {x:20,y:108,h:270},
+      {x:59.25,y:14,h:90,label:'Red start',event:'Preload shot'}, {x:59.25,y:20,h:180,label:'Garden entry'}, {x:54.625,y:22,h:180}, {x:50.25,y:20,h:180}, {x:11.5,y:20,h:180,label:'Garden sweep'},
+      {x:20,y:14,h:180}, {x:59.25,y:126,h:270,label:'Far Hive',event:'Far Hive shot'}, {x:18,y:108,h:180,label:'Loading Zone'}, {x:20,y:108,h:270},
       {x:20,y:48,h:270}, {x:18,y:48,h:180,label:'Left flower'}, {x:20,y:48,h:90}, {x:48,y:126,h:90,label:'Rear flower'},
-      {x:20,y:112,h:269}, {x:59.25,y:18,h:90,label:'Near Hive'}, {x:18,y:108,h:180,label:'Park'}
+      {x:20,y:112,h:269}, {x:59.25,y:18,h:90,label:'Near Hive',event:'Near Hive shot'}, {x:18,y:108,h:180,label:'Park'}
     ] },
     blue: { color: '#61a8ff', marker: 'arrowBlue', points: [
-      {x:84.75,y:130,h:270,label:'Blue start'}, {x:84.75,y:124,h:0}, {x:93.75,y:134,h:0}, {x:132.5,y:134,h:0},
+      {x:84.75,y:130,h:270,label:'Blue start',event:'Preload shot'}, {x:84.75,y:124,h:0,label:'Garden entry'}, {x:89.375,y:122,h:0}, {x:93.75,y:124,h:0}, {x:132.5,y:124,h:0,label:'Garden sweep'},
       {x:124,y:130,h:0}, {x:84.75,y:18,h:90,label:'Far Hive'}, {x:126,y:36,h:0}, {x:124,y:36,h:90},
       {x:124,y:96,h:90}, {x:126,y:96,h:0,label:'Left flower'}, {x:124,y:96,h:270}, {x:96,y:18,h:270,label:'Rear flower'},
-      {x:124,y:32,h:89}, {x:84.75,y:126,h:270,label:'Near Hive'}, {x:126,y:36,h:0,label:'Park'}
+      {x:124,y:32,h:89}, {x:84.75,y:126,h:270,label:'Near Hive',event:'Near Hive shot'}, {x:126,y:36,h:0,label:'Park'}
     ] }
   };
   const travelSeconds = [1.8, 2.4], dwellSeconds = 1.0;
@@ -138,7 +138,8 @@
       const i = Math.min(p.length-2, Math.floor(elapsed/segmentTime)), u = (elapsed/segmentTime)-i;
       const a=p[i], b=p[i+1], turn=((b.h-a.h+540)%360)-180;
       setRobot({x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,h:a.h+turn*u});
-      status.textContent = b.label || `Following route segment ${i+1}`;
+      status.textContent = (u < 0.25 && a.event) ? a.event
+        : (b.event ? b.event : (b.label || `Following route segment ${i+1}`));
     }
     timeLabel.textContent = `${Math.min(elapsed,total).toFixed(1)} s`;
   }
@@ -155,15 +156,17 @@
     const start = currentRoute().points[0]; setRobot(start);
     status.textContent = 'Ready'; intakeLabel.textContent = 'Illustrative'; intakeLabel.className = 'off'; timeLabel.textContent = '0.0 s';
   }
-  runButton.addEventListener('click', () => {
+  function start() {
     if (state === 'running') return;
     if (state === 'done') reset();
     state = 'running'; runButton.textContent = 'Running…'; previousFrame = 0;
     frame = requestAnimationFrame(animate);
-  });
+  }
+  runButton.addEventListener('click', start);
   resetButton.addEventListener('click', reset);
   alliance.addEventListener('change', drawRoute);
   drawRoute();
+  start();
 })();
 </script>
 </body>

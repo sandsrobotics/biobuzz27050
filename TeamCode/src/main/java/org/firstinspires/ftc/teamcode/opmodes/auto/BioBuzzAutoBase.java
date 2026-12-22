@@ -12,12 +12,17 @@ import org.firstinspires.ftc.teamcode.opmodes.auto.run.AutoController;
  */
 public abstract class BioBuzzAutoBase extends OpMode {
     protected abstract Alliance alliance();
+    protected boolean useMechanisms() { return true; }
+    protected boolean useTestRobotConstants() { return false; }
+    protected boolean driveOnlyFullRoutePreview() { return false; }
+    protected boolean fullRouteNoTimeLimit() { return false; }
 
     private AutoController auto;
 
     @Override
     public void init() {
-        auto = new AutoController(hardwareMap, telemetry, alliance());
+        auto = new AutoController(hardwareMap, telemetry, alliance(), useMechanisms(),
+                useTestRobotConstants(), driveOnlyFullRoutePreview(), fullRouteNoTimeLimit());
     }
 
     @Override

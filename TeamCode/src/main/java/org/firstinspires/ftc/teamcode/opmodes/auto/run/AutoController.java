@@ -26,6 +26,7 @@ import org.firstinspires.ftc.teamcode.opmodes.auto.route.RouteModel.Step;
 import org.firstinspires.ftc.teamcode.opmodes.auto.route.RoutePlanning.TimeGuard;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.PanelsRobotView;
+import org.firstinspires.ftc.teamcode.pedro.TestRobotConstants;
 import org.firstinspires.ftc.teamcode.subsystems.AuxiliaryMotors;
 import org.firstinspires.ftc.teamcode.subsystems.LauncherSpeed;
 
@@ -44,17 +45,17 @@ import org.firstinspires.ftc.teamcode.subsystems.LauncherSpeed;
  */
 public final class AutoController {
     private static final String LOG_TAG = "BioBuzzAuto";
-    private static final double PINPOINT_POLL_SECONDS = 0.25;
 
     private final HardwareMap hardwareMap;
     private final Alliance alliance;
-    private final Route route = BioBuzzRoute.build();
+    private final Route route;
+    private final boolean driveOnlyFullRoutePreview;
+    private final boolean fullRouteNoTimeLimit;
     private final PathBuilder pathBuilder;
     private final PinpointHealth pinpoint;
     private final AutoMechanisms mechanisms;
     private final AutoDashboard dashboard;
     private final DcMotor[] driveMotors;
-    private final ElapsedTime pinpointPoll = new ElapsedTime();
 
     private Follower follower;
     private RouteRunner runner;
@@ -62,14 +63,46 @@ public final class AutoController {
     private String initFault;
 
     public AutoController(HardwareMap hardwareMap, Telemetry telemetry, Alliance alliance) {
+        this(hardwareMap, telemetry, alliance, true);
+    }
+
+    /** Runs the same BioBuzz route while leaving launcher and intake motors unmapped and unused. */
+    public AutoController(HardwareMap hardwareMap, Telemetry telemetry, Alliance alliance,
+                          boolean useMechanisms) {
+        this(hardwareMap, telemetry, alliance, useMechanisms, false);
+    }
+
+    public AutoController(HardwareMap hardwareMap, Telemetry telemetry, Alliance alliance,
+                          boolean useMechanisms, boolean useTestRobotConstants) {
+        this(hardwareMap, telemetry, alliance, useMechanisms, useTestRobotConstants, false);
+    }
+
+    public AutoController(HardwareMap hardwareMap, Telemetry telemetry, Alliance alliance,
+                          boolean useMechanisms, boolean useTestRobotConstants,
+                          boolean driveOnlyFullRoutePreview) {
+        this(hardwareMap, telemetry, alliance, useMechanisms, useTestRobotConstants,
+                driveOnlyFullRoutePreview, driveOnlyFullRoutePreview);
+    }
+
+    public AutoController(HardwareMap hardwareMap, Telemetry telemetry, Alliance alliance,
+                          boolean useMechanisms, boolean useTestRobotConstants,
+                          boolean driveOnlyFullRoutePreview, boolean fullRouteNoTimeLimit) {
         this.hardwareMap = hardwareMap;
         this.alliance = alliance;
+        this.driveOnlyFullRoutePreview = driveOnlyFullRoutePreview;
+        this.fullRouteNoTimeLimit = fullRouteNoTimeLimit;
+        route = driveOnlyFullRoutePreview
+                ? BioBuzzRoute.buildDriveOnlyPreview() : BioBuzzRoute.build();
         this.pathBuilder = new PathBuilder(alliance);
 
-        pinpoint = new PinpointHealth(hardwareMap);
+        String pinpointName = useTestRobotConstants
+                ? TestRobotConstants.PINPOINT_NAME : RobotConfig.PINPOINT;
+        pinpoint = new PinpointHealth(hardwareMap, pinpointName);
         if (pinpoint.available()) {
             try {
-                follower = Constants.createForAuto(hardwareMap);
+                follower = useTestRobotConstants
+                        ? TestRobotConstants.create(hardwareMap)
+                        : Constants.createForAuto(hardwareMap);
             } catch (RuntimeException exception) {
                 initFault = "Pinpoint initialization failed: " + exception.getMessage();
             }
@@ -94,32 +127,28 @@ public final class AutoController {
                 hardwareMap.get(DcMotor.class, RobotConfig.BACK_LEFT_MOTOR),
                 hardwareMap.get(DcMotor.class, RobotConfig.BACK_RIGHT_MOTOR)
         };
-        mechanisms = new AutoMechanisms(hardwareMap);
-        String plan = new TimeGuard(RobotConfig.AUTO_TOTAL_TIMEOUT_SECONDS).summarize(route);
-        dashboard = new AutoDashboard(telemetry, alliance, route, pinpoint, mechanisms, plan, pathBuilder);
+        mechanisms = new AutoMechanisms(hardwareMap, useMechanisms);
+        dashboard = new AutoDashboard(telemetry, alliance, route, pinpoint, pathBuilder,
+                fullRouteNoTimeLimit);
         dashboard.update(follower, null);
     }
 
     /** While waiting for START: keep the Pinpoint status fresh and show the placement telemetry. */
     public void initLoop() {
-        if (pinpointPoll.seconds() >= PINPOINT_POLL_SECONDS) {
-            pinpoint.refresh();
-            pinpointPoll.reset();
-        }
         dashboard.update(follower, null);
     }
 
     public void start() {
         mechanisms.stop();
-        String fault = initFault != null ? initFault : chooseLocalizer();
+        String fault = initFault;
 
         if (follower != null) {
             follower.setPose(startPose());
             follower.update();
         }
-        runner = new RouteRunner(follower, alliance, route);
+        runner = new RouteRunner(follower, alliance, route, fullRouteNoTimeLimit);
         if (fault != null) {
-            runner.abort("PINPOINT NOT READY: " + fault + ". Power-cycle the robot and re-init.");
+            runner.abort("PINPOINT " + fault);
         } else {
             runner.start();
         }
@@ -146,12 +175,6 @@ public final class AutoController {
         zeroDriveOnce();
     }
 
-    /** Confirms the Pinpoint is healthy at START. Returns null when OK, or a fault description. */
-    private String chooseLocalizer() {
-        pinpoint.refresh();
-        return pinpoint.fault();
-    }
-
     /** Pedro applies stop() on its next update; zero the wheels directly as a backstop (once). */
     private void zeroDriveOnce() {
         if (driveZeroed) return;
@@ -174,7 +197,7 @@ public final class AutoController {
 final class AutoDashboard {
     // LAUNCHER AND INTAKE
 /** Shown first so you can tell the robot is running THIS code and not an older build. */
-    static final String BUILD_ID = "BBAUTO-REWRITE-20261210-2";
+    static final String BUILD_ID = "BBAUTO-DRIVE-ONLY-20261218-6";
 
     private static final double HEALTHY_LOOP_MS = 25.0;
 
@@ -182,15 +205,9 @@ final class AutoDashboard {
     private final Alliance alliance;
     private final Route route;
     private final PinpointHealth pinpoint;
-    private final AutoMechanisms mechanisms;
-    private final String plan;
+    private final boolean fullRouteNoTimeLimit;
     private final List<Pose> panelsWaypoints = new ArrayList<>();
     private final ElapsedTime sendTimer = new ElapsedTime();
-
-    private String localization = "Pinpoint";
-    // Reading the launcher encoders costs hub transactions, so the readback is refreshed once a second.
-    private final ElapsedTime readbackTimer = new ElapsedTime();
-    private String readback = "n/a";
 
     // Loop-time statistics over the last window.
     private long lastLoopNanos;
@@ -201,19 +218,16 @@ final class AutoDashboard {
     private double shownMaxMs;
 
     AutoDashboard(Telemetry telemetry, Alliance alliance, Route route, PinpointHealth pinpoint,
-                  AutoMechanisms mechanisms, String plan, PathBuilder pathBuilder) {
+                  PathBuilder pathBuilder, boolean fullRouteNoTimeLimit) {
         this.telemetry = telemetry;
         this.alliance = alliance;
         this.route = route;
         this.pinpoint = pinpoint;
-        this.mechanisms = mechanisms;
-        this.plan = plan;
+        this.fullRouteNoTimeLimit = fullRouteNoTimeLimit;
         for (double[] p : route.waypoints()) {
             panelsWaypoints.add(pathBuilder.pose(p[0], p[1], p[2]));
         }
     }
-
-    void setLocalization(String text) { localization = text; }
 
     /** Call EVERY loop pass (cheap). It decides for itself when to send. */
     void update(Follower follower, RouteRunner runner) {
@@ -233,48 +247,28 @@ final class AutoDashboard {
                 shownMaxMs, shownAvgMs > 0.0 ? 1000.0 / shownAvgMs : 0.0,
                 shownAvgMs > HEALTHY_LOOP_MS ? "  <-- SLOW" : "");
         String pose3 = pose == null ? "unavailable (Pinpoint not detected)" : poseText(pose);
-        String startAt = String.format(Locale.US, "(%.2f, %.2f, %.0f deg)",
-                alliance.x(route.startX), alliance.y(route.startY),
-                alliance.headingDeg(route.startHeadingDeg));
-        String elapsed = runner == null ? "0.0" : String.format(Locale.US, "%.1f / %.1f",
-                runner.elapsedSeconds(), RobotConfig.AUTO_TOTAL_TIMEOUT_SECONDS);
+        String elapsed = runner == null ? "0.0" : fullRouteNoTimeLimit
+                ? String.format(Locale.US, "%.1f / no limit", runner.elapsedSeconds())
+                : String.format(Locale.US, "%.1f / %.1f", runner.elapsedSeconds(),
+                        RobotConfig.AUTO_TOTAL_TIMEOUT_SECONDS);
 
         telemetry.addData("BUILD", BUILD_ID);
-        telemetry.addData("Alliance / step", alliance.displayName() + " / " + step);
+        telemetry.addData("Step", alliance.displayName() + " / " + step);
         telemetry.addData("Status", status);
-        telemetry.addData("Place robot at", startAt);
         telemetry.addData("Pinpoint", pinpoint.summary());
-        telemetry.addData("Localization", localization);
-        telemetry.addData("Pose x / y / heading", pose3);
-        telemetry.addData("Follower", follower == null ? "unavailable" : follower.mode());
+        telemetry.addData("Pose", pose3);
         telemetry.addData("Loop time", loop);
-        telemetry.addData("Auto seconds", elapsed);
-        telemetry.addData("Plan", plan);
-        telemetry.addData("Skipped", runner == null ? "nothing" : runner.skipped());
-        telemetry.addData("Launcher target / intake", String.format(Locale.US, "%.0f RPM / %.0f%%",
-                mechanisms.targetRpm(), mechanisms.intakePower() * 100.0));
-        telemetry.addData("Feed", mechanisms.feedState());
-        telemetry.addData("Launcher actual / intake", readback());
+        if (fullRouteNoTimeLimit) telemetry.addData("Elapsed", elapsed);
 
         PanelsRobotView.telemetry().addData("BUILD", BUILD_ID);
-        PanelsRobotView.telemetry().addData("Auto", alliance.displayName() + " / " + step);
+        PanelsRobotView.telemetry().addData("Step", alliance.displayName() + " / " + step);
         PanelsRobotView.telemetry().addData("Status", status);
         PanelsRobotView.telemetry().addData("Pinpoint", pinpoint.summary());
         PanelsRobotView.telemetry().addData("Pose", pose3);
-        PanelsRobotView.telemetry().addData("Loop time", loop);
-        PanelsRobotView.telemetry().addData("Auto seconds", elapsed);
-        PanelsRobotView.telemetry().addData("Plan", plan);
+        PanelsRobotView.telemetry().addData("Loop", loop);
         if (pose != null) PanelsRobotView.publishAuto(alliance.displayName(), pose, panelsWaypoints);
         // Panels pushes its own telemetry and then the Driver Station's.
         PanelsRobotView.telemetry().update(telemetry);
-    }
-
-    private String readback() {
-        if (readbackTimer.seconds() >= 1.0 || "n/a".equals(readback)) {
-            readback = mechanisms.actualSummary();
-            readbackTimer.reset();
-        }
-        return readback;
     }
 
     private void measureLoop() {
@@ -313,12 +307,18 @@ final class AutoMechanisms {
     private double intakePower;
     private String feedState = "off";
 
-    AutoMechanisms(HardwareMap hardwareMap) {
-        motors = new AuxiliaryMotors(hardwareMap);
-        motors.stop();
+    AutoMechanisms(HardwareMap hardwareMap, boolean enabled) {
+        motors = enabled ? new AuxiliaryMotors(hardwareMap) : null;
+        if (motors != null) motors.stop();
     }
 
     void apply(int flags, Pose robotPose) {
+        if (motors == null) {
+            launcherRpm = 0.0;
+            intakePower = 0.0;
+            feedState = "disabled (chassis-only test)";
+            return;
+        }
         boolean launching = (flags & Mech.LAUNCH) != 0;
         boolean feeding = launching && (flags & Mech.FEED) != 0;
         if (launching && !wasLaunching) launcherSpin.reset();
@@ -341,7 +341,7 @@ final class AutoMechanisms {
         launcherRpm = 0.0;
         intakePower = 0.0;
         feedState = "off";
-        motors.stop();
+        if (motors != null) motors.stop();
     }
 
     double targetRpm() { return launcherRpm; }
@@ -353,7 +353,7 @@ final class AutoMechanisms {
     String feedState() { return feedState; }
 
     /** Launcher encoder RPMs and intake powers as read back from the hardware (costs hub reads). */
-    String actualSummary() { return motors.speedSummary(); }
+    String actualSummary() { return motors == null ? "mechanisms disabled" : motors.speedSummary(); }
 
     private double intakePower(int flags, boolean feeding) {
         if ((flags & Mech.INTAKE) != 0) {
@@ -460,17 +460,15 @@ final class PathBuilder {
  * transaction), so call it a few times a second in init and once at START, never inside the run loop.
  */
 final class PinpointHealth {
-    private static final int EXPECTED_DEVICE_ID = 2;
-
     private final GoBildaPinpointDriver pinpoint;
     private String fault = "not checked yet";
     private String summary = "not checked yet";
 
-    PinpointHealth(HardwareMap hardwareMap) {
+    PinpointHealth(HardwareMap hardwareMap, String hardwareName) {
         // tryGet: a missing Pinpoint is reported as a fault instead of crashing INIT.
-        pinpoint = hardwareMap.tryGet(GoBildaPinpointDriver.class, RobotConfig.PINPOINT);
+        pinpoint = hardwareMap.tryGet(GoBildaPinpointDriver.class, hardwareName);
         if (pinpoint == null) {
-            fault = "'" + RobotConfig.PINPOINT + "' is not in the robot configuration";
+            fault = "'" + hardwareName + "' is not in the robot configuration";
             summary = fault;
         }
     }
@@ -485,8 +483,9 @@ final class PinpointHealth {
             int version = pinpoint.getDeviceVersion();
             GoBildaPinpointDriver.DeviceStatus status = pinpoint.getDeviceStatus();
             summary = String.format(Locale.US, "id=%d version=%d status=%s", id, version, status);
-            boolean healthy = id == EXPECTED_DEVICE_ID && version != 0
-                    && status == GoBildaPinpointDriver.DeviceStatus.READY;
+            // Pinpoint revisions can report different IDs. READY plus a firmware version is the
+            // health signal; do not reject a working unit based on a hard-coded ID.
+            boolean healthy = version > 0 && status == GoBildaPinpointDriver.DeviceStatus.READY;
             fault = healthy ? null : summary;
         } catch (RuntimeException exception) {
             fault = "read failed: " + exception.getMessage();
@@ -541,6 +540,7 @@ final class RouteRunner {
     private final Route route;
     private final PathBuilder pathBuilder;
     private final TimeGuard guard = new TimeGuard(RobotConfig.AUTO_TOTAL_TIMEOUT_SECONDS);
+    private final boolean fullRouteNoTimeLimit;
 
     private final ElapsedTime autoTimer = new ElapsedTime();
     private final ElapsedTime stepTimer = new ElapsedTime();
@@ -558,10 +558,11 @@ final class RouteRunner {
     private String status = "Ready";
     private String skipped = "nothing";
 
-    RouteRunner(Follower follower, Alliance alliance, Route route) {
+    RouteRunner(Follower follower, Alliance alliance, Route route, boolean fullRouteNoTimeLimit) {
         this.follower = follower;
         this.alliance = alliance;
         this.route = route;
+        this.fullRouteNoTimeLimit = fullRouteNoTimeLimit;
         this.pathBuilder = new PathBuilder(alliance);
     }
 
@@ -598,7 +599,7 @@ final class RouteRunner {
             abort("LOCALIZER INVALID: pose is not finite");
             return;
         }
-        if (autoTimer.seconds() >= RobotConfig.AUTO_TOTAL_TIMEOUT_SECONDS) {
+        if (!fullRouteNoTimeLimit && autoTimer.seconds() >= RobotConfig.AUTO_TOTAL_TIMEOUT_SECONDS) {
             abort("AUTO TIME LIMIT reached");
             return;
         }
@@ -606,7 +607,7 @@ final class RouteRunner {
             startNextStep(pose);
             return;
         }
-        if (!parking && bailoutDue() && guard.mustBailOut(autoTimer.seconds(),
+        if (!fullRouteNoTimeLimit && !parking && bailoutDue() && guard.mustBailOut(autoTimer.seconds(),
                 alliance.x(pose.x()), alliance.y(pose.y()))) {
             skipped = "bailed out of '" + active.name + "' at " + seconds(autoTimer.seconds());
             RobotLog.ww(LOG_TAG, "BAILOUT %s -> parking", skipped);
@@ -655,7 +656,8 @@ final class RouteRunner {
         }
         Block block = route.blocks.get(blockIndex);
         // The first block (the preload) always runs; every later block must fit with time to park.
-        if (stepIndex == 0 && blockIndex > 0 && !guard.blockFits(autoTimer.seconds(), block)) {
+        if (!fullRouteNoTimeLimit && stepIndex == 0 && blockIndex > 0
+                && !guard.blockFits(autoTimer.seconds(), block)) {
             skipped = "from '" + block.name + "' at " + seconds(autoTimer.seconds());
             RobotLog.ww(LOG_TAG, "SKIP remaining blocks %s -> parking", skipped);
             beginPark(pose);
@@ -713,7 +715,7 @@ final class RouteRunner {
         if (!step.isDrive()) return stepTimer.seconds() >= step.waitSeconds;
 
         double distance = Math.hypot(activeEndX - pose.x(), activeEndY - pose.y());
-        if (stepTimer.seconds() >= RobotConfig.AUTO_PATH_TIMEOUT_SECONDS) {
+        if (!fullRouteNoTimeLimit && stepTimer.seconds() >= RobotConfig.AUTO_PATH_TIMEOUT_SECONDS) {
             if (distance <= SETTLED_RADIUS_INCHES) {
                 RobotLog.ww(LOG_TAG, "%s: path never reported done but robot is %.1f in away; moving on",
                         step.name, distance);

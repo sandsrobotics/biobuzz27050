@@ -1,5 +1,13 @@
 # BioBuzz autonomous: quick map
 
+For a drive-only route tour, select **BioBuzz Full Route: Red/Blue (Drive Only)**. It follows every
+route leg and keeps the route's wait points, including the three shot stops, but does not initialize
+or command launcher/intake motors. It runs without the competition time guard, drives to the park
+point after the route, and uses only the four drive motors and Pinpoint. Its forward velocity cap is
+the supplied 59.03 in/s maximum; strafe remains capped by the supplied 47.32 in/s achievable value.
+The Garden sweep is set to y=20 inches to provide more wall clearance; update the route preview if
+you change that point.
+
 You only need to edit two files for normal tuning:
 
 1. `RobotConfig.java` — robot settings such as speeds, time limits, launcher RPM, and intake power.

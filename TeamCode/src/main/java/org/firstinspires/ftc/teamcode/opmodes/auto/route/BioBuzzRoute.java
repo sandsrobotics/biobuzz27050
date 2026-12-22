@@ -1,8 +1,10 @@
 package org.firstinspires.ftc.teamcode.opmodes.auto.route;
 
 import org.firstinspires.ftc.teamcode.opmodes.auto.route.RouteModel.Leg;
+import org.firstinspires.ftc.teamcode.opmodes.auto.route.RouteModel.Block;
 import org.firstinspires.ftc.teamcode.opmodes.auto.route.RouteModel.Mech;
 import org.firstinspires.ftc.teamcode.opmodes.auto.route.RouteModel.Route;
+import org.firstinspires.ftc.teamcode.opmodes.auto.route.RouteModel.Step;
 
 /**
  * The one place to edit the BioBuzz path. Each add... method below is one route block, in order.
@@ -23,7 +25,10 @@ public final class BioBuzzRoute {
     private static final double LOADING_WAIT_SECONDS = 1.0;
     private static final double FLOWER_PLACEMENT_SECONDS = 0.75;
     private static final double POLLEN_PICKUP_SECONDS = 1.0;
-    private static final double GARDEN_Y = 10.0;
+    // Keep the robot center 20 in from the wall while it turns into and sweeps the Garden.
+    private static final double GARDEN_Y = 20.0;
+    // Offset the curve control point into the field; it must not coincide with Garden entry.
+    private static final double GARDEN_CURVE_CONTROL_Y = 24.0;
     private static final double STOP = 0.0;
 
     public static Route build() {
@@ -38,6 +43,25 @@ public final class BioBuzzRoute {
         return route.build();
     }
 
+    /** Same full route with mechanism actions disabled; preserve waits so shot stops are visible. */
+    public static Route buildDriveOnlyPreview() {
+        Route fullRoute = build();
+        Route.Builder preview = Route.builder(fullRoute.startX, fullRoute.startY,
+                fullRoute.startHeadingDeg);
+        for (Block block : fullRoute.blocks) {
+            preview.block(block.name);
+            for (Step step : block.steps) {
+                if (step.isDrive()) {
+                    preview.drive(step.name, Mech.NONE, step.handoffInches,
+                            step.legs.toArray(new Leg[0]));
+                } else {
+                    preview.pause(step.name, step.waitSeconds, Mech.NONE);
+                }
+            }
+        }
+        return preview.build();
+    }
+
     // BLOCK 1 — preload shot at the starting position.
     private static void addPreload(Route.Builder route) {
         route.block("Preload")
@@ -50,7 +74,8 @@ public final class BioBuzzRoute {
                 .drive("Garden entry", Mech.INTAKE, STOP,
                         Leg.line(59.25, 20, 180))
                 .drive("Garden sweep", Mech.INTAKE, 2.0,
-                        Leg.curveFacing(59.25, GARDEN_Y, 50.25, GARDEN_Y, 180),
+                        Leg.curveFacing(59.25, GARDEN_CURVE_CONTROL_Y,
+                                50.25, GARDEN_Y, 180),
                         Leg.lineFacing(11.5, GARDEN_Y, 180))
                 .pause("Garden dwell", GARDEN_DWELL_SECONDS, Mech.INTAKE);
     }
