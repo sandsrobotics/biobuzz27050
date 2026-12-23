@@ -27,6 +27,18 @@ public final class LauncherSpeed {
 
     /** Interpolate the configured launcher target RPM from distance to the goal. */
     public static double targetRpmForDistance(double distanceInches) {
+        double span = RobotConfig.AUTO_SHOT_FAR_DISTANCE_INCHES
+                - RobotConfig.AUTO_SHOT_NEAR_DISTANCE_INCHES;
+        if (span <= 0.0) return RobotConfig.AUTO_SHOT_NEAR_RPM;
+        double fraction = (distanceInches - RobotConfig.AUTO_SHOT_NEAR_DISTANCE_INCHES) / span;
+        fraction = Math.max(0.0, Math.min(1.0, fraction));
+        double rpm = RobotConfig.AUTO_SHOT_NEAR_RPM
+                + fraction * (RobotConfig.AUTO_SHOT_FAR_RPM - RobotConfig.AUTO_SHOT_NEAR_RPM);
+        return Math.max(0.0, Math.min(RobotConfig.AUTO_SHOT_MAX_RPM, rpm));
+    }
+
+    /** TeleOp curve: 1650 RPM nearby, increasing to 1750 RPM at the far-corner range. */
+    public static double targetTeleOpRpmForDistance(double distanceInches) {
         double span = RobotConfig.TELEOP_SHOT_FAR_DISTANCE_INCHES
                 - RobotConfig.TELEOP_SHOT_NEAR_DISTANCE_INCHES;
         if (span <= 0.0) return RobotConfig.TELEOP_SHOT_NEAR_RPM;

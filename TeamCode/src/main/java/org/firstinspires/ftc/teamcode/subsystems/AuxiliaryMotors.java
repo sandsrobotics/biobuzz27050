@@ -1,4 +1,5 @@
 package org.firstinspires.ftc.teamcode.subsystems;
+
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -12,10 +13,13 @@ public final class AuxiliaryMotors {
     private final DcMotor[] motors = new DcMotor[motorNames.length];
     private final DcMotorEx launcher1;
     private final DcMotorEx launcher2;
+    private final DcMotorEx transfer1;
+    private final DcMotorEx transfer2;
     // Last values sent to the hubs. Every hardware write is a blocking transaction with the
     // (expansion) hub, so unchanged commands are skipped. NaN forces the first write.
     private double lastLauncherRpm = Double.NaN;
     private double lastIntakePower = Double.NaN;
+    private double lastTransferRpm = Double.NaN;
 
     public AuxiliaryMotors(HardwareMap hardwareMap) {
         for (int i = 0; i < motorNames.length; i++) {
@@ -28,6 +32,8 @@ public final class AuxiliaryMotors {
         }
         launcher1 = hardwareMap.get(DcMotorEx.class, RobotConfig.LAUNCHER_MOTOR_1);
         launcher2 = hardwareMap.get(DcMotorEx.class, RobotConfig.LAUNCHER_MOTOR_2);
+        transfer1 = hardwareMap.get(DcMotorEx.class, RobotConfig.INTAKE_MOTOR_1);
+        transfer2 = hardwareMap.get(DcMotorEx.class, RobotConfig.INTAKE_MOTOR_2);
         LauncherSpeed.configure(launcher1);
         LauncherSpeed.configure(launcher2);
     }
@@ -41,13 +47,36 @@ public final class AuxiliaryMotors {
 
     /** Positive launcher RPM = configured direction; intake uses motor2B negative, motor3B positive. */
     public void setMechanism(double launcherRpm, double intakePower) {
+        setMechanism(launcherRpm, intakePower, 0.0);
+    }
+
+    /** During a shot the feeder pair runs at a steady signed RPM; collection remains power based. */
+    public void setMechanism(double launcherRpm, double intakePower, double transferRpm) {
         if (launcherRpm != lastLauncherRpm) {
             double launcher = launcherRpm * RobotConfig.LAUNCHER_DIRECTION_SIGN;
             LauncherSpeed.setRpm(launcher1, launcher);
             LauncherSpeed.setRpm(launcher2, launcher);
             lastLauncherRpm = launcherRpm;
         }
-        if (intakePower != lastIntakePower) {
+        if (transferRpm != lastTransferRpm) {
+            if (transferRpm == 0.0) {
+                if (Double.isFinite(lastTransferRpm) && lastTransferRpm != 0.0) {
+                    transfer1.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+                    transfer2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+                }
+                transfer1.setPower(0.0);
+                transfer2.setPower(0.0);
+            } else {
+                transfer1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+                transfer2.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+                LauncherSpeed.setRpm(transfer1, -transferRpm);
+                LauncherSpeed.setRpm(transfer2, transferRpm);
+            }
+            lastTransferRpm = transferRpm;
+        }
+        if (transferRpm != 0.0) {
+            lastIntakePower = Double.NaN;
+        } else if (intakePower != lastIntakePower) {
             setIntakePower(intakePower);
             lastIntakePower = intakePower;
         }
@@ -62,9 +91,10 @@ public final class AuxiliaryMotors {
 
     public double launcherRpm2() { return LauncherSpeed.getRpm(launcher2); }
 
-    /** Launcher encoder speeds followed by intake motor power readbacks. */
+    /** Launcher and feeder encoder speeds followed by feeder motor power readbacks. */
     public String speedSummary() {
-        return String.format("%.0f / %.0f RPM; intake %.2f / %.2f", launcherRpm1(),
-                launcherRpm2(), motors[2].getPower(), motors[3].getPower());
+        return String.format("launcher %.0f / %.0f RPM; transfer %.0f / %.0f RPM",
+                launcherRpm1(), launcherRpm2(), LauncherSpeed.getRpm(transfer1),
+                LauncherSpeed.getRpm(transfer2));
     }
 }

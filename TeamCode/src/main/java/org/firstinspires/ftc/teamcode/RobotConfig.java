@@ -102,12 +102,18 @@ public final class RobotConfig {
     public static final long TELEOP_LIMELIGHT_MAX_STALENESS_MS = 250;
     // Set to -1 if the turret turns away from the target during the first raised-robot test.
     public static final double TELEOP_TURRET_DIRECTION = 1.0;
-    // Initial launcher speed curve in RPM; calibrate on the robot with the actual game piece.
+    // Keep the existing autonomous curve separate from the teleop distances and targets.
+    public static final double AUTO_SHOT_NEAR_DISTANCE_INCHES = 12.0;
+    public static final double AUTO_SHOT_FAR_DISTANCE_INCHES = 60.0;
+    public static final double AUTO_SHOT_NEAR_RPM = 2700.0;
+    public static final double AUTO_SHOT_FAR_RPM = 4800.0;
+    public static final double AUTO_SHOT_MAX_RPM = 5000.0;
     public static final double TELEOP_SHOT_NEAR_DISTANCE_INCHES = 12.0;
-    public static final double TELEOP_SHOT_FAR_DISTANCE_INCHES = 60.0;
-    public static final double TELEOP_SHOT_NEAR_RPM = 2700.0;
-    public static final double TELEOP_SHOT_FAR_RPM = 4800.0;
-    public static final double TELEOP_SHOT_MAX_RPM = 5000.0;
+    public static final double TELEOP_SHOT_FAR_DISTANCE_INCHES = 55.0;
+    public static final double TELEOP_SHOT_NEAR_RPM = 1650.0;
+    public static final double TELEOP_SHOT_FAR_RPM = 1750.0;
+    public static final double TELEOP_SHOT_MAX_RPM = 1750.0;
+    public static final double TELEOP_TRANSFER_RPM = 1000.0;
     public static final double TELEOP_LAUNCHER_REVERSE_RPM = 1500.0;
     public static final double MOTOR_FINDER_DEFAULT_POWER = 0.25;
     public static final double MOTOR_FINDER_POWER_STEP = 0.05;

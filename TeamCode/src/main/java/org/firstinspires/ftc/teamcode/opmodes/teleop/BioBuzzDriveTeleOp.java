@@ -39,6 +39,8 @@ public class BioBuzzDriveTeleOp extends OpMode {
     private Command activePath;
     private final ElapsedTime launcherSpinTimer = new ElapsedTime();
     private boolean launcherWasRunning;
+    private boolean hasSmoothedTargetTx;
+    private double smoothedTargetTx;
     private boolean launcherPreSpin;
     private boolean previousPreSpinButton;
     private boolean previousDpadUp;
@@ -61,6 +63,7 @@ public class BioBuzzDriveTeleOp extends OpMode {
         turretAim = new TurretAim(hardwareMap);
         limelight = hardwareMap.tryGet(Limelight3A.class, RobotConfig.LIMELIGHT);
         if (limelight != null) {
+            limelight.setPollRateHz(100);
             limelight.pipelineSwitch(RobotConfig.LIMELIGHT_HIVE_PIPELINE);
             limelight.start();
         }
@@ -141,7 +144,16 @@ public class BioBuzzDriveTeleOp extends OpMode {
         LLResult vision = limelight == null ? null : limelight.getLatestResult();
         LLResultTypes.FiducialResult hiveTag = findLargestHiveTag(vision);
         boolean targetVisible = hiveTag != null;
-        double targetTx = targetVisible ? hiveTag.getTargetXDegrees() : Double.NaN;
+        double targetTx = Double.NaN;
+        if (targetVisible) {
+            double observedTx = hiveTag.getTargetXDegrees();
+            smoothedTargetTx = hasSmoothedTargetTx
+                    ? 0.5 * observedTx + 0.5 * smoothedTargetTx : observedTx;
+            hasSmoothedTargetTx = true;
+            targetTx = smoothedTargetTx;
+        } else {
+            hasSmoothedTargetTx = false;
+        }
         double aimTurn = 0.0;
         if (!turretAim.isAvailable() && targetVisible && Math.abs(turnInput) == 0.0
                 && Math.abs(targetTx) > RobotConfig.TELEOP_AIM_TX_DEADBAND_DEGREES) {
@@ -187,7 +199,8 @@ public class BioBuzzDriveTeleOp extends OpMode {
 
         boolean reverseLauncher = gamepad1.b;
         double launcherRpm = reverseLauncher ? -RobotConfig.TELEOP_LAUNCHER_REVERSE_RPM
-                : (shootRequested || launcherPreSpin ? LauncherSpeed.targetRpmForDistance(shotDistance) : 0.0);
+                : (shootRequested || launcherPreSpin
+                ? LauncherSpeed.targetTeleOpRpmForDistance(shotDistance) : 0.0);
         if (launcherRpm > 0.0) {
             if (!launcherWasRunning) launcherSpinTimer.reset();
             launcherWasRunning = true;
@@ -199,15 +212,15 @@ public class BioBuzzDriveTeleOp extends OpMode {
                 && launcherSpinTimer.seconds() >= RobotConfig.AUTO_SHOOTER_SPINUP_SECONDS;
         double intakePower;
         if (shootRequested) {
-            // The same roller pair handles collection and feeding. Keep it running while shooting;
-            // a held left trigger can request more power during launcher spin-up.
-            intakePower = Math.max(manualIntake, feedReady ? RobotConfig.AUTO_FEED_POWER : 0.0);
+            // The same pair collects at trigger power, then switches to the steady transfer RPM.
+            intakePower = manualIntake;
         } else if (gamepad1.right_bumper && manualIntake == 0.0) {
             intakePower = -1.0;
         } else {
             intakePower = manualIntake;
         }
-        auxiliaryMotors.setMechanism(launcherRpm, intakePower);
+        double transferRpm = feedReady ? RobotConfig.TELEOP_TRANSFER_RPM : 0.0;
+        auxiliaryMotors.setMechanism(launcherRpm, intakePower, transferRpm);
 
         telemetry.addData("Drive mode", gamepad1.left_bumper ? "Slow" : "Full");
         telemetry.addData("X (in)", pose.x());
@@ -226,6 +239,7 @@ public class BioBuzzDriveTeleOp extends OpMode {
         telemetry.addData("Shot / feed / pre-spin", "%s / %s / %s",
                 shootRequested ? "held" : "off", feedReady ? "feeding" : "spin-up / off",
                 launcherPreSpin ? "on" : "off");
+        telemetry.addData("Transfer target", "%.0f RPM", transferRpm);
         telemetry.addData("Spin-up seconds", "%.1f / %.1f", launcherSpinTimer.seconds(),
                 RobotConfig.AUTO_SHOOTER_SPINUP_SECONDS);
         telemetry.addData("Hive tag / aim", targetVisible ? "%d; tx %.1f°, turret %s" : "not detected; turret stopped",

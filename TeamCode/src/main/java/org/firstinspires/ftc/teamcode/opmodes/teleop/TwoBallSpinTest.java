@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.opmode.teleop;
+package org.firstinspires.ftc.teamcode.opmodes.teleop;
 
 import com.bylazar.configurables.annotations.Configurable;
 import com.bylazar.camerastream.PanelsCameraStream;
@@ -60,7 +60,7 @@ public class TwoBallSpinTest extends LinearOpMode {
     static final double TICKS_PER_REV_1150 = 145.1;
     static final double MAX_RPM_1150 = 1150;
     static final int INITIAL_RPM_INTAKE = 350;
-    static final int INITIAL_RPM_TRANSFER = 550;
+    static final int INITIAL_RPM_TRANSFER = 1000;
     static final int STEP_1150 = 50;
     // Encoder ticks per output-shaft revolution (28 = bare goBILDA 6000 RPM motor)
     static final double TICKS_PER_REV = 28.0;
@@ -87,8 +87,8 @@ public class TwoBallSpinTest extends LinearOpMode {
     static final double NECTAR_POS = 0.360;  // TBD
 
     // servo positions (2,3) Right and Left gate
-    static final double RIGHT_GATE_OPEN = 0.343;
-    static final double RIGHT_GATE_CLOSED = 0.240;
+    static final double RIGHT_GATE_OPEN = 0.537;
+    static final double RIGHT_GATE_CLOSED = 0.298;
     static final double LEFT_GATE_OPEN = 0.2; //0.578;
     static final double LEFT_GATE_CLOSED = 0.44; //0.666;
 
