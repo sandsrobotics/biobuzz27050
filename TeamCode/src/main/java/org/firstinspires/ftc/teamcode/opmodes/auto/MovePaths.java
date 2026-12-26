@@ -1,6 +1,6 @@
-package org.firstinspires.ftc.teamcode.auto.match;
+package org.firstinspires.ftc.teamcode.opmodes.auto;
 
-import org.firstinspires.ftc.teamcode.auto.match.MatchRoute.Move;
+import org.firstinspires.ftc.teamcode.opmodes.auto.MatchRoute.Move;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;

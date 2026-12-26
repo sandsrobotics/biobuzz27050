@@ -1,7 +1,8 @@
-package org.firstinspires.ftc.teamcode.auto.match;
+package org.firstinspires.ftc.teamcode.opmodes.auto;
 
 import org.firstinspires.ftc.teamcode.config.AutoConfig;
 import org.firstinspires.ftc.teamcode.config.FieldConfig;
+import org.firstinspires.ftc.teamcode.config.FlowerArmConfig;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -9,11 +10,11 @@ import java.util.List;
 /**
  * THE AUTO ROUTE, as plain data (RED coordinates; blue is the same route rotated 180 degrees).
  *
- *   1. shoot the 4 preloads at the audience (near) cell                  -> tip 1
- *   2. swing to the GARDEN along the audience wall, intake on
+ *   1. shoot the 4 preloads from START, facing the near HIVE             -> tip 1
+ *   2. move forward clear of the wall, turn to 180 degrees, then drive toward the GARDEN
  *   3. one curve to the far spot, shoot the far cell
  *   4. into the rear FLOWER, grab 4, back off, shoot the far cell        -> tip 2
- *   5. with time left: side FLOWER and shoot the cell that is up; then park in the LOADING ZONE.
+ *   5. park in the LOADING ZONE (the optional side FLOWER pass is disabled in the current config).
  *
  * Positions: config/FieldConfig. Times and speeds: config/AutoConfig.
  * KEEP THE LINE FORMAT (one Move per line, one r.add(Step...) per line): tools/*.py read this file.
@@ -23,11 +24,13 @@ public final class MatchRoute {
     private MatchRoute() { }
 
     // ---- moves: Move.line(name, from, to, headingDoneAt) / Move.curve(name, from, to, headingDoneAt, controls...)
-    public static final Move TO_GARDEN = Move.curve("to garden", FieldConfig.START, FieldConfig.GARDEN_LINEUP, 0.8, 50, 22, 40, 9);
+    public static final Move CLEAR_WALL = Move.line("move forward clear of wall", FieldConfig.START, FieldConfig.START_CLEAR, 1.0);
+    public static final Move TO_GARDEN = Move.curve("to garden", FieldConfig.START_GARDEN, FieldConfig.GARDEN_LINEUP, 1.0,
+            54.8986, 28.923, 31.7302, 19.048);
     public static final Move INTO_GARDEN = Move.line("into garden", FieldConfig.GARDEN_LINEUP, FieldConfig.GARDEN_IN, 1.0);
     public static final Move GARDEN_TO_FAR = Move.curve("garden to far spot", FieldConfig.GARDEN_IN, FieldConfig.FAR_SPOT, 1.0, 34, 30, 16, 100);
     public static final Move INTO_FLOWER = Move.line("into rear flower", FieldConfig.FAR_SPOT, FieldConfig.FLOWER_IN, 0.6);
-    public static final Move FLOWER_TO_FAR = Move.line("back to far spot", FieldConfig.FLOWER_IN, FieldConfig.FAR_SPOT, 1.0);
+    public static final Move FLOWER_TO_FAR = Move.line("back to far spot", FieldConfig.FLOWER_IN, FieldConfig.FAR_RETURN, 1.0);
     public static final Move TO_SWEEP = Move.line("line up sweep", FieldConfig.FAR_SPOT, FieldConfig.SWEEP_LINEUP, 1.0);
     public static final Move SWEEP = Move.curve("sweeping", FieldConfig.SWEEP_LINEUP, FieldConfig.SWEEP_END, 1.0, 30, 132);
     public static final Move SWEEP_TO_FAR = Move.curve("sweep to far spot", FieldConfig.SWEEP_END, FieldConfig.FAR_SPOT, 1.0, 30, 122);
@@ -43,13 +46,17 @@ public final class MatchRoute {
     public static List<Step> baseRoute() {
         List<Step> r = new ArrayList<>();
         r.add(Step.shoot("preload", false));
+        r.add(Step.drive(CLEAR_WALL, 0, false, 0));
+        r.add(Step.turn("turn left to face garden (heading 180)", FieldConfig.START_GARDEN_HEADING, true));
         r.add(Step.drive(TO_GARDEN, 0, true, 8));
         r.add(Step.drive(INTO_GARDEN, I, true, 0));
         r.add(Step.dwell("garden", AutoConfig.GARDEN_DWELL_SECONDS, I, true));
         r.add(Step.drive(GARDEN_TO_FAR, 0, true, 0));
         r.add(Step.shoot("garden load", true));
-        r.add(Step.drive(INTO_FLOWER, I, true, 0));
-        r.add(Step.dwell("flower", AutoConfig.FLOWER_DWELL_SECONDS, I, true));
+        r.add(Step.dwell("lower flower arm", FlowerArmConfig.MOVE_SECONDS, 0, true, true));
+        r.add(Step.drive(INTO_FLOWER, I, true, 0, true));
+        r.add(Step.dwell("flower", AutoConfig.FLOWER_DWELL_SECONDS, I, true, true));
+        r.add(Step.dwell("raise flower arm", FlowerArmConfig.MOVE_SECONDS, 0, true));
         r.add(Step.drive(FLOWER_TO_FAR, 0, true, 0));
         r.add(Step.shoot("flower load", true));
         return r;
@@ -80,8 +87,10 @@ public final class MatchRoute {
     public static List<Step> sideRoute(boolean farUp) {
         List<Step> r = new ArrayList<>();
         r.add(Step.drive(FAR_TO_SIDE, 0, farUp, 0));
-        r.add(Step.drive(INTO_SIDE, I, farUp, 0));
-        r.add(Step.dwell("side flower", AutoConfig.FLOWER_DWELL_SECONDS, I, farUp));
+        r.add(Step.dwell("lower flower arm", FlowerArmConfig.MOVE_SECONDS, 0, farUp, true));
+        r.add(Step.drive(INTO_SIDE, I, farUp, 0, true));
+        r.add(Step.dwell("side flower", AutoConfig.FLOWER_DWELL_SECONDS, I, farUp, true));
+        r.add(Step.dwell("raise flower arm", FlowerArmConfig.MOVE_SECONDS, 0, farUp));
         if (farUp) {
             r.add(Step.drive(SIDE_TO_FAR, 0, true, 0));
             r.add(Step.shoot("side flower load (far cell)", true));
@@ -188,18 +197,20 @@ public final class MatchRoute {
 
     /** One line of the route. Plain data so the estimator, the tests and the visualizer can read it. */
     public static final class Step {
-        public enum Kind { SHOOT, DRIVE, DWELL }
+        public enum Kind { SHOOT, DRIVE, DWELL, TURN }
 
         public final Kind kind;
         public final String label;
         public final Move move;          // DRIVE only
         public final double seconds;     // DWELL only
         public final double intake;      // intake power while this step runs
-        public final boolean farCell;    // which CELL the turret follows
+        public final boolean farCell;    // which CELL the chassis faces
         public final double blendIn;     // DRIVE only: start the next step this far before the end
+        public final boolean flowerArmDown;
+        public final double headingDegrees; // TURN only, red-frame heading
 
         private Step(Kind kind, String label, Move move, double seconds, double intake, boolean farCell,
-                     double blendIn) {
+                     double blendIn, boolean flowerArmDown, double headingDegrees) {
             this.kind = kind;
             this.label = label;
             this.move = move;
@@ -207,18 +218,34 @@ public final class MatchRoute {
             this.intake = intake;
             this.farCell = farCell;
             this.blendIn = blendIn;
+            this.flowerArmDown = flowerArmDown;
+            this.headingDegrees = headingDegrees;
         }
 
         public static Step shoot(String label, boolean farCell) {
-            return new Step(Kind.SHOOT, label, null, 0, 0, farCell, 0);
+            return new Step(Kind.SHOOT, label, null, 0, 0, farCell, 0, false, 0);
+        }
+
+        public static Step turn(String label, double headingDegrees, boolean farCell) {
+            return new Step(Kind.TURN, label, null, 0, 0, farCell, 0, false, headingDegrees);
         }
 
         public static Step drive(Move move, double intake, boolean farCell, double blendIn) {
-            return new Step(Kind.DRIVE, move.name, move, 0, intake, farCell, blendIn);
+            return drive(move, intake, farCell, blendIn, false);
+        }
+
+        public static Step drive(Move move, double intake, boolean farCell, double blendIn,
+                                 boolean flowerArmDown) {
+            return new Step(Kind.DRIVE, move.name, move, 0, intake, farCell, blendIn, flowerArmDown, 0);
         }
 
         public static Step dwell(String label, double seconds, double intake, boolean farCell) {
-            return new Step(Kind.DWELL, label, null, seconds, intake, farCell, 0);
+            return dwell(label, seconds, intake, farCell, false);
+        }
+
+        public static Step dwell(String label, double seconds, double intake, boolean farCell,
+                                 boolean flowerArmDown) {
+            return new Step(Kind.DWELL, label, null, seconds, intake, farCell, 0, flowerArmDown, 0);
         }
     }
 }

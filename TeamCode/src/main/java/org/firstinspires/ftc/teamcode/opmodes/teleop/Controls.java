@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.teleop;
+package org.firstinspires.ftc.teamcode.opmodes.teleop;
 
 import com.qualcomm.robotcore.hardware.Gamepad;
 
@@ -8,18 +8,18 @@ import com.qualcomm.robotcore.hardware.Gamepad;
  *   LEFT STICK ........ drive: up/down = forward/back, left/right = slide sideways (strafe)
  *   RIGHT STICK X ..... turn
  *
- *   RIGHT TRIGGER ..... SHOOT: tap ONCE for a burst. The flywheels spin up and the turret aims at the hive;
+ *   RIGHT TRIGGER ..... SHOOT: tap ONCE for a burst. The flywheels spin up; turn the robot to face the hive;
  *                       when both are ready the gates open and the intake feeds for ShotConfig.BURST_SECONDS.
  *                       Tap again to cancel.
  *   LEFT BUMPER ....... hold the gates OPEN by hand (they close when you let go)
- *   RIGHT BUMPER ...... intake (hold)
- *   X ................. reverse the intake (clear a jam)
+ *   RIGHT BUMPER ...... intake on / off (tap to toggle)
+ *   B ................. flower arm down / up (toggle)
  *
  *   A ................. drive to the shooting spot (works for whichever hive is up)
  *   (Moving a stick cancels any automatic drive.)
  *   Y ................. tell the robot the OTHER hive is up (fixes its guess)
  *   D-PAD UP .......... flywheel pre-spin on / off      D-PAD DOWN ..... drive to park
- *   D-PAD LEFT/RIGHT .. turret trim                     BACK ........... reset position to the corner
+ *   D-PAD LEFT/RIGHT .. choose alliance in INIT         BACK ........... reset pose to the start location
  *   In INIT: D-pad left = RED, D-pad right = BLUE.
  *
  * Nothing depends on how hard you press: the triggers count as pressed past halfway. Only the sticks are analog.
@@ -32,7 +32,7 @@ public final class Controls {
 
     private final Gamepad pad;
     private final Edge a = new Edge(), y = new Edge(), up = new Edge(), down = new Edge(),
-            left = new Edge(), right = new Edge(), back = new Edge(), shot = new Edge();
+            back = new Edge(), shot = new Edge(), flower = new Edge(), intake = new Edge();
 
     public Controls(Gamepad pad) { this.pad = pad; }
 
@@ -42,9 +42,7 @@ public final class Controls {
     public double turn() { return deadband(-pad.right_stick_x); }       // stick right = turn right
 
     // ---- held buttons -------------------------------------------------------------------------
-    public boolean intake() { return pad.right_bumper; }
     public boolean holdGateOpen() { return pad.left_bumper; }
-    public boolean reverseIntake() { return pad.x; }
 
     // ---- pressed once -------------------------------------------------------------------------
     public boolean shootBurst() { return shot.pressed(pad.right_trigger > TRIGGER_PRESSED); }   // tap: starts (or cancels) a burst
@@ -52,8 +50,8 @@ public final class Controls {
     public boolean otherHiveUp() { return y.pressed(pad.y); }
     public boolean preSpinToggle() { return up.pressed(pad.dpad_up); }
     public boolean park() { return down.pressed(pad.dpad_down); }
-    public boolean trimLeft() { return left.pressed(pad.dpad_left); }
-    public boolean trimRight() { return right.pressed(pad.dpad_right); }
+    public boolean flowerArmToggle() { return flower.pressed(pad.b); }
+    public boolean intakeToggle() { return intake.pressed(pad.right_bumper); }
     public boolean resetPosition() { return back.pressed(pad.back); }
 
     // ---- INIT only ----------------------------------------------------------------------------

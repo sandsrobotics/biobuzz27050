@@ -17,8 +17,8 @@ public final class FieldConfig {
     private FieldConfig() { }
 
     // ---- the one place the field size is decided -----------------------------------------
-    /** MANUAL: interior of the perimeter is about 144 x 144 in. Change ONLY here (e.g. 141.5). */
-    public static final double FIELD_IN = 144.0;
+    /** Pedro Pathing field image/coordinate span. Keep this in sync with the 141.5 in visualizer. */
+    public static final double FIELD_IN = 141.5;
     public static final double CENTER = FIELD_IN / 2.0;
 
     // ---- the robot -----------------------------------------------------------------------
@@ -50,21 +50,26 @@ public final class FieldConfig {
     public static final double[] LOADING_ZONE = {0, 94.5, 11, 117.5};
 
     // ---- poses {x, y, heading degrees} (RED) ----------------------------------------------
-    public static final double[] START = {53, 9, 90};             // back against the audience wall
-    public static final double[] GARDEN_LINEUP = {28, 9.3, 180};
-    public static final double[] GARDEN_IN = {10.5, 9.3, 180};    // intake 1.5 in from the corner
-    public static final double[] FAR_SPOT = {47.3, 118, 340};     // shoots the rear cell (340 = 20 deg right of 0: turret has room both ways)
+    public static final double[] START = {53, 9, 90};              // latest supplied path start; front faces near HIVE
+    /** Move straight forward from the wall before turning toward the garden. */
+    public static final double[] START_CLEAR = {START[0], 14, START[2]};
+    /** After the preload, turn left 90 degrees from the configured start heading to face the garden route. */
+    public static final double START_GARDEN_HEADING = 180.0;
+    public static final double[] START_GARDEN = {START_CLEAR[0], START_CLEAR[1], START_GARDEN_HEADING};
+    public static final double[] GARDEN_LINEUP = {27.7855, 12.4202, START_GARDEN_HEADING};
+    public static final double[] GARDEN_IN = {12, 14, START_GARDEN_HEADING}; // intake reaches garden with robot body clear of both walls
+    public static final double[] FAR_SPOT = {47.3, 118, 285.0};   // user path endpoint heading
     public static final double[] FLOWER_IN = {47.3, 128.5, 90};   // TUNE: intake touching the rear FLOWER
-    public static final double[] NEAR_SPOT = {40, 24, 90};        // shoots the audience cell
+    /** Heading at the end of the flower return path (used as the dynamic park path start). */
+    public static final double[] FAR_RETURN = {47.3, 118, 280.0};
+    public static final double[] NEAR_SPOT = {40, 24, 58.6};      // front of chassis faces the audience HIVE cell
     public static final double[] SIDE_LINEUP = {24, 47.3, 180};
     public static final double[] SIDE_IN = {13.5, 47.3, 180};     // TUNE: intake touching the side FLOWER
     public static final double[] SWEEP_LINEUP = {38, 122, 180};
     public static final double[] SWEEP_END = {16, 132, 180};      // TUNE: where the partner leaves balls
-    /** TeleOp Back button: robot corner-tight in the red/audience corner, facing away from the audience. Blue rotates. */
-    /** CENTRE-WEST SPOT, used by TeleOp button A: the turret reaches BOTH cells from here (about 40 in away). */
-    public static final double[] MID_SPOT = {22, 72, 350};
-    public static final double[] RESET_CORNER = {9, 9, 90};
-    public static final double[] PARK = {17, 106, 90};            // partly inside the LOADING ZONE
+    /** CENTRE-WEST spot used by TeleOp button A; its heading is set for the chosen cell in MatchTeleOp. */
+    public static final double[] MID_SPOT = {22, 72, 0};
+    public static final double[] PARK = {11.9421, 105.527, 90};   // supplied loading-zone endpoint
 
     // ---- helpers (pure maths) ---------------------------------------------------------------
     public static double rotX(boolean blue, double x) { return blue ? FIELD_IN - x : x; }

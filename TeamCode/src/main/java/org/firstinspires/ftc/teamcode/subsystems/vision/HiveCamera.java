@@ -9,9 +9,9 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.config.VisionConfig;
 
 /**
- * The Limelight looking at our HIVE. It does two jobs and NEVER decides the aim (odometry does):
+ * The body-mounted Limelight looking at our HIVE. It checks aim and detects which cell is up:
  *
- *  1. AIM CORRECTION: tags on the cell we shoot at give a small correction ({@link #corrector}).
+ *  1. AIM CHECK: tags on the cell we shoot at report horizontal error from the robot's forward axis.
  *  2. WHICH CELL IS UP: tags are on the underside of BOTH cells, so seeing a tag proves nothing by itself.
  *     The up cell's tags are HIGHER. We learn that height while waiting for START (the near cell is up
  *     then), and compare later. Anything unclear gives UNKNOWN. "No tag" never means "tipped".
@@ -22,12 +22,10 @@ import org.firstinspires.ftc.teamcode.config.VisionConfig;
 public final class HiveCamera {
     public enum Up { NEAR, FAR, UNKNOWN }
 
-    public final AimCorrector corrector = new AimCorrector();
     private final Limelight3A limelight;
     private final boolean blue;
 
-    // aim correction state
-    private double lastStamp = Double.NaN;
+    // aim check state
     private double lastErrorDeg = Double.NaN;
     private double lastSeenMs = -1e9;
     private double lastResultMs = Double.NaN;   // when the Limelight last sent anything at all
@@ -69,7 +67,7 @@ public final class HiveCamera {
     }
 
     // ---------------------------------------------------------------- 1. aim correction
-    /** Call once per loop. nowMs is the clock AimCorrector.record() uses. */
+    /** Call once per loop. nowMs is the robot loop clock. */
     public void update(double nowMs, boolean farCell) {
         if (limelight == null) return;
         LLResult result = limelight.getLatestResult();
@@ -89,10 +87,6 @@ public final class HiveCamera {
         if (best == null) return;
         lastSeenMs = nowMs;
         lastErrorDeg = best.getTargetXDegrees();
-        double stamp = result.getTimestamp();
-        if (stamp == lastStamp) return;           // each frame is used once
-        lastStamp = stamp;
-        corrector.onFrame(nowMs - age, best.getTargetXDegrees());
     }
 
     /** Last tx error of a tag on our cell, NaN if never seen. */

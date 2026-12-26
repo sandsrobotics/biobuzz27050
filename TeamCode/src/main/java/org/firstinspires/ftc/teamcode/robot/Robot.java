@@ -10,24 +10,25 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.config.FieldConfig;
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
 import org.firstinspires.ftc.teamcode.config.ShotConfig;
-import org.firstinspires.ftc.teamcode.config.TurretConfig;
 import org.firstinspires.ftc.teamcode.config.GateConfig;
+import org.firstinspires.ftc.teamcode.config.VisionConfig;
+import org.firstinspires.ftc.teamcode.subsystems.FlowerArm;
 import org.firstinspires.ftc.teamcode.subsystems.Gate;
+import org.firstinspires.ftc.teamcode.subsystems.ColorSorter;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Launcher;
 import org.firstinspires.ftc.teamcode.subsystems.ShotTable;
-import org.firstinspires.ftc.teamcode.subsystems.Turret;
 import org.firstinspires.ftc.teamcode.subsystems.vision.HiveCamera;
 
 import java.util.List;
 
 /**
  * THE ROBOT: one class shared by autonomous and TeleOp. It owns the hardware, runs the once-per-loop
- * housekeeping (bulk-read cache, follower, speeds, turret aim) and answers the shooting questions
+ * housekeeping (bulk-read cache, follower, speeds) and answers the shooting questions
  * ("what RPM?", "are we at speed?", "are we aimed?") in ONE place.
  *
  * Call {@link #update()} exactly once at the top of every loop.
- * Aim: odometry always points the turret at the chosen cell; the camera only corrects it.
+ * There is no turret: the driver or auto turns the whole robot until its front faces the chosen cell.
  */
 public final class Robot {
     public final boolean blue;
@@ -35,7 +36,8 @@ public final class Robot {
     public final Launcher launcher;
     public final Intake intake;
     public final Gate gate;
-    public final Turret turret;
+    public final ColorSorter colorSorter;
+    public final FlowerArm flowerArm;
     public final HiveCamera camera;
     public final PinpointCheck pinpoint;
     /** Problems in plain English; shows nothing while all is well. */
@@ -44,13 +46,17 @@ public final class Robot {
     private final List<LynxModule> hubs;
     private final ElapsedTime clock = new ElapsedTime();
     private double lastMs;
-    private boolean aimFar;                 // which of OUR cells the turret follows
-    private boolean turretFollowing = true;
+    private boolean aimFar;
     private double shotRpmNow;
     private boolean spinning, gateWanted;
     private double collectCommand, feedCommand;
 
     public Robot(HardwareMap hardwareMap, boolean blue, Follower follower) {
+        this(hardwareMap, blue, follower, true);
+    }
+
+    /** The autonomous can disable color hardware so it is not required or polled during a match route. */
+    public Robot(HardwareMap hardwareMap, boolean blue, Follower follower, boolean useColorSorter) {
         this.blue = blue;
         this.follower = follower;
         hubs = hardwareMap.getAll(LynxModule.class);
@@ -59,7 +65,8 @@ public final class Robot {
         launcher = new Launcher(hardwareMap);
         intake = new Intake(hardwareMap);
         gate = new Gate(hardwareMap);
-        turret = new Turret(hardwareMap);
+        colorSorter = useColorSorter ? new ColorSorter(hardwareMap) : null;
+        flowerArm = new FlowerArm(hardwareMap);
         camera = new HiveCamera(hardwareMap, blue);
         pinpoint = new PinpointCheck(hardwareMap);
         clock.reset();
@@ -69,35 +76,25 @@ public final class Robot {
     public void update() {
         for (LynxModule hub : hubs) hub.clearBulkCache();
         double now = clock.milliseconds();
-        double dt = Math.max(0.0, Math.min(0.1, (now - lastMs) / 1000.0));
         lastMs = now;
         follower.update();
-        if (turretFollowing) {
-            Pose p = follower.pose();
-            double[] cell = FieldConfig.cell(blue, aimFar);
-            double odo = Turret.relativeDegrees(p.x(), p.y(), p.heading(), cell[0], cell[1]);
-            camera.corrector.record(now, turret.estimatedAngle(), odo);
-            camera.update(now, FieldConfig.isRear(blue, aimFar));
-            turret.setAngle(odo + camera.corrector.bias());
-        }
-        turret.update(dt);
+        camera.update(now, FieldConfig.isRear(blue, aimFar));
         shotRpmNow = shotRpm();
         launcher.update(shotRpmNow, now);
         intake.read();
+        if (colorSorter != null) colorSorter.update();
         checkHealth(now);
     }
 
     public double nowMs() { return lastMs; }
 
     // ---- aiming ----------------------------------------------------------------------------
-    /** Choose which of OUR cells the turret (and the shot speed) follow. false = near, true = far. */
+    /** Choose which of OUR cells the chassis faces and the shot speed follows. */
     public void aimAt(boolean farCell) { aimFar = farCell; }
     public boolean aimingFar() { return aimFar; }
-    /** Stop the turret following (e.g. while the driver trims by hand). */
-    public void followTarget(boolean on) { turretFollowing = on; }
 
     // ---- shooting questions ------------------------------------------------------------------
-    /** Floor distance to the cell we are aiming at, from odometry. */
+    /** Floor distance to the selected HIVE cell, from odometry. */
     public double shotDistance() {
         Pose p = follower.pose();
         return ShotTable.distanceToCell(blue, aimFar, p.x(), p.y());
@@ -116,15 +113,32 @@ public final class Robot {
         return launcher.atSpeed(lastMs);
     }
 
-    /** Turret has arrived AND (if the camera saw our cell recently) the tag is centred. */
+    /** The whole robot faces the selected cell; a recent Limelight frame may tighten the check. */
     public boolean aimed() {
-        if (!turret.settled()) return false;
+        if (Math.abs(aimErrorDegrees()) > ShotConfig.CHASSIS_AIM_TOLERANCE_DEGREES) return false;
         double err = camera.lastErrorDegrees();
         boolean recent = camera.secondsSinceSeen(lastMs) < 0.5 && !Double.isNaN(err);
-        return !recent || Math.abs(err) <= 1.5 + ShotConfig.AIM_TOLERANCE_DEGREES;
+        return !recent || Math.abs(err - VisionConfig.AIM_TARGET_TX_DEGREES) <= ShotConfig.AIM_TOLERANCE_DEGREES;
     }
 
-    /** Flywheels at speed and turret aimed: time to open the gates. */
+    /** Signed angle from robot-front to the selected cell; positive means turn left. */
+    public double aimErrorDegrees() {
+        Pose p = follower.pose();
+        double startX = FieldConfig.rotX(blue, FieldConfig.START[0]);
+        double startY = FieldConfig.rotY(blue, FieldConfig.START[1]);
+        if (!aimFar && Math.hypot(p.x() - startX, p.y() - startY) <= 4.0) {
+            // The configured start is physically placed facing the near HIVE; keep this exact user pose.
+            double startHeading = Math.toRadians(FieldConfig.rotHeading(blue, FieldConfig.START[2]));
+            double difference = startHeading - p.heading();
+            return Math.toDegrees(Math.atan2(Math.sin(difference), Math.cos(difference)));
+        }
+        double[] cell = FieldConfig.cell(blue, aimFar);
+        double wanted = Math.atan2(cell[1] - p.y(), cell[0] - p.x());
+        double difference = wanted - p.heading();
+        return Math.toDegrees(Math.atan2(Math.sin(difference), Math.cos(difference)));
+    }
+
+    /** Flywheels at speed and chassis aimed: time to open the gates. */
     public boolean readyToOpenGate() { return flywheelsAtSpeed() && aimed(); }
 
     /** Ready AND the gates have finished opening: the feeder may push balls. */
@@ -132,7 +146,7 @@ public final class Robot {
 
     /**
      * THE GATE RULE, used by auto and TeleOp. Call every loop.
-     * Closed by default. While {@code shooting}, the gates open once the flywheels are at speed and the turret is aimed
+     * Closed by default. While {@code shooting}, the gates open once the flywheels are at speed and the chassis is aimed
      * (or at once if {@code force}), and then STAY open until shooting ends, even if the RPM dips after a ball.
      */
     public void shootGate(boolean shooting, boolean force) {
@@ -146,7 +160,10 @@ public final class Robot {
         }
         if (!aimed()) {
             double err = camera.lastErrorDegrees();
-            return turret.settled() ? String.format(java.util.Locale.US, "camera says the tag is %.1f deg off", err) : "turret still turning";
+            if (Math.abs(aimErrorDegrees()) > ShotConfig.CHASSIS_AIM_TOLERANCE_DEGREES) {
+                return String.format(java.util.Locale.US, "turn robot toward target (%.1f deg left/right)", aimErrorDegrees());
+            }
+            return String.format(java.util.Locale.US, "camera says the tag is %.1f deg off target", err - VisionConfig.AIM_TARGET_TX_DEGREES);
         }
         return "gates not open yet (" + GateConfig.RIGHT_SERVO + "/" + GateConfig.LEFT_SERVO + "): wrong positions in GateConfig or servos unpowered";
     }
@@ -159,18 +176,18 @@ public final class Robot {
         faults.check("pinpoint", !pinpoint.ready(), 1.5, () -> "Pinpoint '" + RobotConfig.PINPOINT + "' not ready: " + pinpoint.fault());
         faults.check("gate", !gate.missing().isEmpty(), 0.0,
                 () -> "Gate servo not in the robot configuration: " + gate.missing() + " (GateConfig). Balls can fly out; shooting still works if the gate is open by hand");
-        faults.check("turret", !turret.available(), 0.0,
-                () -> "Turret servo '" + TurretConfig.SERVO0 + "' is not in the robot configuration (TurretConfig.SERVO0 vs the Driver Station config)");
-        faults.check("limelight", !camera.present(), 0.0,
-                () -> "Limelight '" + org.firstinspires.ftc.teamcode.config.VisionConfig.LIMELIGHT_NAME + "' is not in the robot configuration: aiming by odometry only");
-        faults.check("limelight-data", camera.present() && camera.secondsSinceAnyData(now) > 2.0, 0.0,
-                () -> String.format(java.util.Locale.US, "Limelight sends no data for %.1f s (USB / power / network): aiming by odometry only", camera.secondsSinceAnyData(now)));
         faults.check("launcher", spinning && shotRpmNow > 0 && !launcher.atSpeed(now), ShotConfig.MAX_SPINUP_WAIT_SECONDS + 1.0,
                 this::launcherProblem);
-        boolean intakeOn = Math.abs(collectCommand) > 0.3 || feedCommand > 0;
-        faults.check("intake", intakeOn && (Math.abs(intake.rpm1()) < 30 || Math.abs(intake.rpm2()) < 30), 1.0,
-                () -> String.format(java.util.Locale.US, "Intake commanded but %s reads %.0f rpm, %s reads %.0f rpm: a jam, an unplugged encoder, or the wrong port",
-                        RobotConfig.INTAKE_MOTOR_1, intake.rpm1(), RobotConfig.INTAKE_MOTOR_2, intake.rpm2()));
+        boolean collecting = Math.abs(collectCommand) > 0.3;
+        boolean transferring = Math.abs(feedCommand) > 0.0;
+        boolean intakeFault = collecting
+                ? Math.abs(intake.rpm1()) < 30 || Math.abs(intake.rpm2()) < 30
+                : transferring && Math.abs(intake.rpm2()) < 30;
+        faults.check("intake", intakeFault, 1.0, () -> collecting
+                ? String.format(java.util.Locale.US, "Intake/transfer commanded but %s reads %.0f rpm, %s reads %.0f rpm: jam, cable, or wrong port",
+                        RobotConfig.INTAKE_MOTOR_1, intake.rpm1(), RobotConfig.INTAKE_MOTOR_2, intake.rpm2())
+                : String.format(java.util.Locale.US, "Transfer commanded but %s reads %.0f rpm: jam, cable, or wrong port",
+                        RobotConfig.INTAKE_MOTOR_2, intake.rpm2()));
     }
 
     private String launcherProblem() {
@@ -194,7 +211,12 @@ public final class Robot {
         gate.setOpen(gateWanted || (GateConfig.OPEN_WHILE_INTAKING && intakePower > 0.3), lastMs);
     }
 
-    public void stopMechanisms() { launcher.stop(); intake.stop(); gate.setOpen(false, lastMs); }
+    public void stopMechanisms() {
+        launcher.stop();
+        intake.stop();
+        gate.setOpen(false, lastMs);
+        flowerArm.setDown(false);
+    }
 
     public void shutdown() {
         stopMechanisms();

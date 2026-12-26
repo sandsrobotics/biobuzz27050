@@ -6,20 +6,20 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.Gamepad;
-import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.config.FlowerArmConfig;
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
 import org.firstinspires.ftc.teamcode.config.ShotConfig;
-import org.firstinspires.ftc.teamcode.config.TurretConfig;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.ColorSorter;
 import org.firstinspires.ftc.teamcode.config.GateConfig;
 import org.firstinspires.ftc.teamcode.subsystems.Gate;
 import org.firstinspires.ftc.teamcode.subsystems.Launcher;
+import org.firstinspires.ftc.teamcode.subsystems.FlowerArm;
 import org.firstinspires.ftc.teamcode.subsystems.PinpointCheck;
 import org.firstinspires.ftc.teamcode.subsystems.ShotTable;
-import org.firstinspires.ftc.teamcode.subsystems.Turret;
 import org.firstinspires.ftc.teamcode.subsystems.vision.HiveCamera;
 
 import java.util.ArrayList;
@@ -42,10 +42,10 @@ public final class TestSuite extends OpMode {
     public void init() {
         tests.add(new WheelsTest());
         tests.add(new IntakeTest());
+        tests.add(new ColorSorterTest());
         tests.add(new GateTest());
         tests.add(new LauncherTest());
-        tests.add(new TurretTest());
-        tests.add(new TurretServoTest());
+        tests.add(new FlowerArmTest());
         tests.add(new CameraTest());
         tests.add(new ShotTableTest());
         tests.add(new OdometryTest());
@@ -134,6 +134,19 @@ public final class TestSuite extends OpMode {
         void stop() { intake.stop(); }
     }
 
+    /** The two color sensors choose the pollen/nectar position of servo0. */
+    private final class ColorSorterTest extends Test {
+        private ColorSorter sorter;
+        String name() { return "Color sorter"; }
+        String about() { return "Read color1/color2; servo0 selects POLLEN or NECTAR. Hold a colored ball in front of each sensor."; }
+        void start() { sorter = new ColorSorter(hardwareMap); }
+        void loop(Gamepad p, double now) {
+            sorter.update();
+            telemetry.addData("Top / bottom", "%s / %s", sorter.topSeen(), sorter.bottomSeen());
+            telemetry.addData("Diverter", sorter.status());
+        }
+    }
+
     /** Flywheels: pick an RPM, spin up, and see when "at speed" is reached. */
     /** The two gate servos: open / close and check both move the right way. */
     private final class GateTest extends Test {
@@ -174,36 +187,23 @@ public final class TestSuite extends OpMode {
         void stop() { launcher.stop(); }
     }
 
-    /** The turret by angle, the way the robot uses it. */
-    private final class TurretTest extends Test {
-        private Turret turret;
-        String name() { return "Turret by angle"; }
-        String about() { return "Left stick X = angle (-90 right .. +90 left), A = centre. It must turn the right way and be centred at 0."; }
-        void start() { turret = new Turret(hardwareMap); }
+    /** Verify the paired flower pickup servos and their fully-up resting position. */
+    private final class FlowerArmTest extends Test {
+        private FlowerArm arm;
+        private boolean down, prevA;
+        String name() { return "Flower pickup arm"; }
+        String about() { return "A toggles UP/DOWN together; starts and exits UP. Check servo4B and servo5B move together to the flower pickup positions."; }
+        void start() { arm = new FlowerArm(hardwareMap); down = false; }
         void loop(Gamepad p, double now) {
-            turret.setAngle(p.a ? 0 : -p.left_stick_x * TurretConfig.LIMIT_DEGREES);
-            telemetry.addData("Commanded angle", "%.0f deg", turret.angle());
-            telemetry.addData("Servo found", turret.available() ? "yes" : "NO (" + TurretConfig.SERVO0 + ")");
+            if (p.a && !prevA) down = !down;
+            prevA = p.a;
+            arm.setDown(down);
+            telemetry.addData("Flower arm", arm.position());
+            telemetry.addData("Servos", "%s / %s", FlowerArmConfig.SERVO_4B, FlowerArmConfig.SERVO_5B);
+            telemetry.addData("UP positions", "%.3f / %.3f", FlowerArmConfig.SERVO_4B_UP, FlowerArmConfig.SERVO_5B_UP);
+            telemetry.addData("DOWN positions", "%.3f / %.3f", FlowerArmConfig.SERVO_4B_DOWN, FlowerArmConfig.SERVO_5B_DOWN);
         }
-    }
-
-    /** The turret servo by raw position, to find the centre and the real travel. */
-    private final class TurretServoTest extends Test {
-        private Servo servo;
-        private double position = TurretConfig.CENTER_POSITION;
-        String name() { return "Turret servo (raw position)"; }
-        String about() { return "D-pad left/right = position -/+ 0.01, A = TurretConfig.CENTER_POSITION. Use it to find the centre and the travel. Move SLOWLY."; }
-        private boolean prevL, prevR;
-        void start() { servo = hardwareMap.get(Servo.class, TurretConfig.SERVO0); servo.setPosition(position); }
-        void loop(Gamepad p, double now) {
-            if (p.dpad_left && !prevL) position -= 0.01;
-            if (p.dpad_right && !prevR) position += 0.01;
-            if (p.a) position = TurretConfig.CENTER_POSITION;
-            position = Math.max(0, Math.min(1, position));
-            prevL = p.dpad_left; prevR = p.dpad_right;
-            servo.setPosition(position);
-            telemetry.addData("Servo position", "%.2f", position);
-        }
+        void stop() { if (arm != null) arm.setDown(false); }
     }
 
     /** What the Limelight sees, and whether it can tell which cell is up. */
@@ -243,19 +243,16 @@ public final class TestSuite extends OpMode {
     private final class OdometryTest extends Test {
         private Follower follower;
         private PinpointCheck pinpoint;
-        private final ElapsedTime slow = new ElapsedTime();
         String name() { return "Odometry (Pinpoint)"; }
         String about() { return "Push the robot by hand: forward = +x, left = +y, turning left = +heading. A = zero the position."; }
         void start() {
             follower = Constants.create(hardwareMap);
             follower.setPose(new Pose(0, 0, 0));
             pinpoint = new PinpointCheck(hardwareMap);
-            pinpoint.refresh();
         }
         void loop(Gamepad p, double now) {
             if (p.a) follower.setPose(new Pose(0, 0, 0));
             follower.update();
-            if (slow.seconds() > 0.25) { slow.reset(); pinpoint.refresh(); }
             Pose pose = follower.pose();
             telemetry.addData("Pinpoint", pinpoint.summary());
             telemetry.addData("Pose", "x %.1f  y %.1f  heading %.0f deg", pose.x(), pose.y(), Math.toDegrees(pose.heading()));

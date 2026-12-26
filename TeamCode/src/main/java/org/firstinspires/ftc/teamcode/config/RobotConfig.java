@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.config;
 
 /**
  * HARDWARE: device names (as in the Driver Station configuration) and motor directions.
- * Pedro's drive and Pinpoint setup is in pedro/Constants. Turret servos: TurretConfig. Camera: VisionConfig.
+ * Pedro's drive and Pinpoint setup is in pedro/Constants. Flower pickup servos: FlowerArmConfig. Camera: VisionConfig.
  */
 public final class RobotConfig {
     private RobotConfig() { }
@@ -20,15 +20,24 @@ public final class RobotConfig {
     public static final boolean LAUNCHER_2_REVERSED = false;
     public static final double LAUNCHER_TICKS_PER_REV = 28.0;
 
-    // ---- intake / feeder pair (1150 RPM motors, 145.1 ticks/rev). As in the Two Ball Spin test, one of the two runs
-    //      the opposite way round (here motor2B), so a positive command pulls balls in on both. ----
-    public static final String INTAKE_MOTOR_1 = "motor2B";
-    public static final String INTAKE_MOTOR_2 = "motor3B";
-    public static final boolean INTAKE_1_REVERSED = true;
-    public static final boolean INTAKE_2_REVERSED = false;
+    // ---- intake / feeder pair: exact motor roles from TwoBallSpinTest. ----------------------
+    // MOTOR_IN is motor3B/FORWARD; MOTOR_TRANS is motor2B/REVERSE. Both positive commands move
+    // balls toward the launcher because the motors face opposite directions on the mechanism.
+    public static final String INTAKE_MOTOR_1 = "motor3B";       // TwoBallSpinTest.MOTOR_IN
+    public static final String INTAKE_MOTOR_2 = "motor2B";       // TwoBallSpinTest.MOTOR_TRANS
+    public static final boolean INTAKE_1_REVERSED = false;
+    public static final boolean INTAKE_2_REVERSED = true;
     public static final double INTAKE_TICKS_PER_REV = 145.1;
 
+    // ---- sensors and servo used by the Two Ball Spin color diverter -------------------------
+    public static final String COLOR_SENSOR_TOP = "color1";
+    public static final String COLOR_SENSOR_BOTTOM = "color2";
+    public static final String WEBCAM = "Webcam 1";
+    public static final String COLOR_SORTER_SERVO = "servo0";
+
     // ---- sensors ----
+    /** Driver Station 2026 BioBuzz hardware config: goBILDA Pinpoint on Control Hub I2C port 2. */
     public static final String PINPOINT = "odo";
     public static final String LIMELIGHT = "limelight";
+    public static final double TELEOP_STICK_DEADBAND = 0.05;
 }

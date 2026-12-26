@@ -5,41 +5,26 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
 
-import java.util.Locale;
-
 /**
- * Watches the goBILDA Pinpoint BEFORE the match. refresh() is an I2C read: call it a few times a
- * second in init and once at START, never every loop of the run. ready() must be true to start.
+ * Confirms the Pinpoint is mapped. Pedro's localizer owns all runtime I2C reads and pose updates;
+ * this class deliberately does not poll the same device a second time from the OpMode.
  */
 public final class PinpointCheck {
     private final GoBildaPinpointDriver pinpoint;
-    private String fault = "not checked yet";
-    private String summary = "not checked yet";
 
     public PinpointCheck(HardwareMap hardwareMap) {
         pinpoint = hardwareMap.tryGet(GoBildaPinpointDriver.class, RobotConfig.PINPOINT);
-        if (pinpoint == null) {
-            fault = "'" + RobotConfig.PINPOINT + "' is not in the robot configuration";
-            summary = fault;
-        }
     }
 
-    public void refresh() {
-        if (pinpoint == null) return;
-        try {
-            pinpoint.update();
-            int version = pinpoint.getDeviceVersion();
-            GoBildaPinpointDriver.DeviceStatus status = pinpoint.getDeviceStatus();
-            summary = String.format(Locale.US, "id=%d version=%d status=%s",
-                    pinpoint.getDeviceID(), version, status);
-            fault = version > 0 && status == GoBildaPinpointDriver.DeviceStatus.READY ? null : summary;
-        } catch (RuntimeException exception) {
-            fault = "read failed: " + exception.getMessage();
-            summary = fault;
-        }
+    public boolean ready() { return pinpoint != null; }
+
+    public String fault() {
+        return ready() ? null : "Pinpoint '" + RobotConfig.PINPOINT + "' is not mapped in the 2026 BioBuzz Driver Station config";
     }
 
-    public boolean ready() { return fault == null; }
-    public String fault() { return fault; }
-    public String summary() { return ready() ? "READY (" + summary + ")" : "NOT READY (" + summary + ")"; }
+    public String summary() {
+        return ready()
+                ? "mapped as '" + RobotConfig.PINPOINT + "' on Control Hub I2C 2; Pedro owns pose reads"
+                : "NOT MAPPED: " + fault();
+    }
 }

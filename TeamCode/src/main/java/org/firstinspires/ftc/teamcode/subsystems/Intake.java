@@ -8,21 +8,20 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
 
 /**
- * The intake / feeder pair, set up like the original Two Ball Spin test: BRAKE, RUN_USING_ENCODER,
- * directions from RobotConfig. A positive command always pulls balls IN toward the launcher.
- *  - collecting: set(power, 0)
- *  - feeding the launcher at a steady speed: set(0, rpm)
+ * The two separate rollers from TwoBallSpinTest: motor3B is the intake roller and motor2B is the
+ * transfer roller. A positive command moves balls toward the launcher.
+ * The intake roller uses power while the transfer roller can use either power or a target RPM.
  */
 public final class Intake {
-    private final DcMotorEx motor1;
-    private final DcMotorEx motor2;
+    private final DcMotorEx intakeMotor;
+    private final DcMotorEx transferMotor;
     private double lastPower = Double.NaN;      // skip hub writes when nothing changed
     private double lastFeedRpm = Double.NaN;
-    private double rpm1, rpm2;
+    private double intakeRpm, transferRpm;
 
     public Intake(HardwareMap hardwareMap) {
-        motor1 = setUp(hardwareMap.get(DcMotorEx.class, RobotConfig.INTAKE_MOTOR_1), RobotConfig.INTAKE_1_REVERSED);
-        motor2 = setUp(hardwareMap.get(DcMotorEx.class, RobotConfig.INTAKE_MOTOR_2), RobotConfig.INTAKE_2_REVERSED);
+        intakeMotor = setUp(hardwareMap.get(DcMotorEx.class, RobotConfig.INTAKE_MOTOR_1), RobotConfig.INTAKE_1_REVERSED);
+        transferMotor = setUp(hardwareMap.get(DcMotorEx.class, RobotConfig.INTAKE_MOTOR_2), RobotConfig.INTAKE_2_REVERSED);
     }
 
     private static DcMotorEx setUp(DcMotorEx motor, boolean reversed) {
@@ -33,32 +32,29 @@ public final class Intake {
         return motor;
     }
 
-    /** collectPower: -1..1, used when feedRpm is 0. feedRpm: steady feeding speed while shooting. */
+    /** collectPower: -1..1 for the intake roller. feedRpm: optional transfer speed; zero follows collectPower. */
     public void set(double collectPower, double feedRpm) {
-        if (feedRpm != 0.0) {
-            if (feedRpm != lastFeedRpm) {
-                motor1.setVelocity(feedRpm * RobotConfig.INTAKE_TICKS_PER_REV / 60.0);
-                motor2.setVelocity(feedRpm * RobotConfig.INTAKE_TICKS_PER_REV / 60.0);
-            }
-            lastFeedRpm = feedRpm;
-            lastPower = Double.NaN;
-            return;
+        boolean collectChanged = collectPower != lastPower;
+        if (collectChanged) {
+            intakeMotor.setPower(collectPower);
         }
-        if (collectPower != lastPower || lastFeedRpm != 0.0) {
-            motor1.setPower(collectPower);
-            motor2.setPower(collectPower);
+        if (feedRpm != lastFeedRpm) {
+            if (feedRpm != 0.0) transferMotor.setVelocity(feedRpm * RobotConfig.INTAKE_TICKS_PER_REV / 60.0);
+            else transferMotor.setPower(collectPower);
+        } else if (feedRpm == 0.0 && collectChanged) {
+            transferMotor.setPower(collectPower);
         }
         lastPower = collectPower;
-        lastFeedRpm = 0.0;
+        lastFeedRpm = feedRpm;
     }
 
     /** Once per loop. */
     public void read() {
-        rpm1 = motor1.getVelocity() * 60.0 / RobotConfig.INTAKE_TICKS_PER_REV;
-        rpm2 = motor2.getVelocity() * 60.0 / RobotConfig.INTAKE_TICKS_PER_REV;
+        intakeRpm = intakeMotor.getVelocity() * 60.0 / RobotConfig.INTAKE_TICKS_PER_REV;
+        transferRpm = transferMotor.getVelocity() * 60.0 / RobotConfig.INTAKE_TICKS_PER_REV;
     }
 
-    public double rpm1() { return rpm1; }
-    public double rpm2() { return rpm2; }
+    public double rpm1() { return intakeRpm; }
+    public double rpm2() { return transferRpm; }
     public void stop() { set(0.0, 0.0); }
 }

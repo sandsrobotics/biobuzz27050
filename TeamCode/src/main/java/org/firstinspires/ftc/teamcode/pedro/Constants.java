@@ -37,41 +37,41 @@ public final class Constants {
     public static final PinpointConfig LOCALIZER_CONFIG = new PinpointConfig(c -> {
         c.name.set(RobotConfig.PINPOINT);
         c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        c.xPodOffset.set(0.77558457382082);
-        c.yPodOffset.set(-0.6094160230140987);
+        c.xPodOffset.set(-3.5);
+        c.yPodOffset.set(-7.3125);
         c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
         c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
         c.globalDistanceUnit.set(DistanceUnit.INCH);
         c.offsetUnits.set(DistanceUnit.INCH);
     });
 
-    /** Foresight values recorded from this robot's prior Pedro AutoTune (TeleOp and tuner speed caps). */
+    /** Foresight values from the latest Pedro AutoTune (TeleOp and tuner speed caps). */
     public static final ForesightConfig FORESIGHT_CONFIG = foresight(60.0, 35.0, 45.0);
 
-    /** The recorded AutoTune measurements; only the three motion caps differ between configs. */
+    /** The recorded AutoTune measurements; match auto can supply separate motion constraints. */
     private static ForesightConfig foresight(double maxVelocity, double maxAcceleration,
                                              double maxDeceleration) {
         return new ForesightConfig(c -> {
-            Controller primaryForward = Controller.proportional(0.2700634096035219);
-            Controller secondaryForward = Controller.proportional(0.09978121362129358);
-            Controller primaryStrafe = Controller.proportional(1.8848664172851113);
-            Controller secondaryStrafe = Controller.proportional(0.6964077766286013);
+            Controller primaryForward = Controller.proportional(0.44181753842991406);
+            Controller secondaryForward = Controller.proportional(0.16323977486779992);
+            Controller primaryStrafe = Controller.proportional(0.8864491483393094);
+            Controller secondaryStrafe = Controller.proportional(0.3275192739538933);
 
             c.forwardTranslational.set(Controller.piecewise(secondaryForward)
                     .put(2.5, primaryForward));
             c.strafeTranslational.set(Controller.piecewise(secondaryStrafe)
                     .put(2.5, primaryStrafe));
-            c.coast.set(Controller.proportionalFeedforward(0.009532781279950622));
-            c.brake.set(Controller.proportionalFeedforward(0.00810286408795803));
-            c.headingFeedback.set(Controller.proportional(6.888986279488746));
+            c.coast.set(Controller.proportionalFeedforward(0.012857820565212444));
+            c.brake.set(Controller.proportionalFeedforward(0.010929147480430577));
+            c.headingFeedback.set(Controller.proportional(7.328444088216524));
             c.headingBrakeCoefficients.set(Vector2D.cartesian(
-                    0.05238218401060805, 0.006571389033228161));
-            c.linearBrakeCoefficients.set(Matrix.diag(0.08167383157663453, 0.11921153780870264));
-            c.quadraticBrakeCoefficients.set(Matrix.diag(0.0013993830534930764, 3.725465152997376E-4));
-            c.maxAchievableForwardVelocity.set(79.94289256354337);
-            c.maxAchievableStrafeVelocity.set(61.782452039412284);
-            c.naturalForwardDeceleration.set(36.08066189407658);
-            c.naturalStrafeDeceleration.set(207.02834921608405);
+                    0.05069942503980778, 0.0076424123538499505));
+            c.linearBrakeCoefficients.set(Matrix.diag(0.12414098118909028, 0.028374803971796765));
+            c.quadraticBrakeCoefficients.set(Matrix.diag(0.0017041670026500218, 0.0030494271175791282));
+            c.maxAchievableForwardVelocity.set(64.13054254837326);
+            c.maxAchievableStrafeVelocity.set(50.246988278328956);
+            c.naturalForwardDeceleration.set(24.7456888162842);
+            c.naturalStrafeDeceleration.set(73.63287947301117);
             c.maxVelocityConstraint.set(maxVelocity);
             c.maxAccelerationConstraint.set(maxAcceleration);
             c.maxDecelerationConstraint.set(maxDeceleration);

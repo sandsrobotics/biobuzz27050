@@ -53,8 +53,8 @@ public final class Launcher {
         rpm1 = motor1.getVelocity() * 60.0 / RobotConfig.LAUNCHER_TICKS_PER_REV;
         rpm2 = motor2.getVelocity() * 60.0 / RobotConfig.LAUNCHER_TICKS_PER_REV;
         boolean there = targetRpm > 0
-                && rpm1 >= ShotConfig.READY_FRACTION * targetRpm
-                && rpm2 >= ShotConfig.READY_FRACTION * targetRpm;
+                && Math.abs(rpm1 - targetRpm) <= ShotConfig.READY_TOLERANCE_RPM
+                && Math.abs(rpm2 - targetRpm) <= ShotConfig.READY_TOLERANCE_RPM;
         if (!there) atSpeedSinceMs = Double.NaN;
         else if (Double.isNaN(atSpeedSinceMs)) atSpeedSinceMs = nowMs;
     }
