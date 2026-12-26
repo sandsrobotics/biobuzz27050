@@ -1,23 +1,32 @@
 {
   "version": "1.5.0",
   "startPoint": {
-    "x": 84.75,
-    "y": 130,
+    "x": 91.0,
+    "y": 135.0,
     "headingDeg": 270,
-    "name": "Blue auto start \u00b7 Rear Hive side",
+    "name": "BLUE auto start (SHOOT the 4 preloads here first, into the NEAR cell = tip 1)",
     "locked": true
   },
   "lines": [
     {
-      "id": "blue-garden-entry",
+      "id": "blue-to-garden",
       "kind": "atomic",
-      "name": "Garden entry",
+      "name": "To garden (curve)",
       "endPoint": {
-        "x": 84.75,
-        "y": 124,
-        "name": "Garden entry"
+        "x": 116.0,
+        "y": 134.7,
+        "name": "To garden (curve)"
       },
-      "controlPoints": [],
+      "controlPoints": [
+        {
+          "x": 94.0,
+          "y": 122.0
+        },
+        {
+          "x": 104.0,
+          "y": 135.0
+        }
+      ],
       "heading": {
         "type": "linear",
         "startDeg": 270,
@@ -27,278 +36,113 @@
       "locked": false
     },
     {
-      "id": "blue-garden-curve",
+      "id": "blue-into-garden",
       "kind": "atomic",
-      "name": "Garden sweep curve",
+      "name": "Into garden (intake ON)",
       "endPoint": {
-        "x": 93.75,
-        "y": 134,
-        "name": "Garden sweep curve end"
-      },
-      "controlPoints": [
-        {
-          "x": 84.75,
-          "y": 134
-        }
-      ],
-      "heading": {
-        "type": "constant",
-        "degrees": 0
-      },
-      "color": "#06b6d4",
-      "locked": false
-    },
-    {
-      "id": "blue-garden-line",
-      "kind": "atomic",
-      "name": "Garden sweep line",
-      "endPoint": {
-        "x": 132.5,
-        "y": 134,
-        "name": "Garden sweep end"
+        "x": 133.5,
+        "y": 134.7,
+        "name": "Into garden (intake ON)"
       },
       "controlPoints": [],
       "heading": {
-        "type": "constant",
-        "degrees": 0
+        "type": "linear",
+        "startDeg": 0,
+        "endDeg": 0
       },
-      "color": "#06b6d4",
+      "color": "#f97316",
+      "locked": false,
+      "waitAfterMs": 300,
+      "waitAfterName": "Garden dwell, intake ON (AutoConfig.GARDEN_DWELL_SECONDS)"
+    },
+    {
+      "id": "blue-garden-to-far",
+      "kind": "atomic",
+      "name": "Garden to far spot (curve)",
+      "endPoint": {
+        "x": 96.7,
+        "y": 26.0,
+        "name": "Garden to far spot (curve)"
+      },
+      "controlPoints": [
+        {
+          "x": 110.0,
+          "y": 114.0
+        },
+        {
+          "x": 128.0,
+          "y": 44.0
+        }
+      ],
+      "heading": {
+        "type": "linear",
+        "startDeg": 0,
+        "endDeg": 160
+      },
+      "color": "#f97316",
       "locked": false,
       "waitAfterMs": 2000,
-      "waitAfterName": "Garden dwell \u00b7 intake ON"
+      "waitAfterName": "SHOOT garden load into the FAR cell (feed 2.0 s)"
     },
     {
-      "id": "blue-far-hive-approach",
+      "id": "blue-into-flower",
       "kind": "atomic",
-      "name": "Far Hive approach",
+      "name": "Into rear flower (intake ON)",
       "endPoint": {
-        "x": 124,
-        "y": 130,
-        "name": "Hive approach"
-      },
-      "controlPoints": [],
-      "heading": {
-        "type": "constant",
-        "degrees": 0
-      },
-      "color": "#06b6d4",
-      "locked": false
-    },
-    {
-      "id": "blue-far-hive-curve",
-      "kind": "atomic",
-      "name": "Far Hive curve",
-      "endPoint": {
-        "x": 84.75,
-        "y": 18,
-        "name": "Far Hive standoff"
-      },
-      "controlPoints": [
-        {
-          "x": 124,
-          "y": 18
-        }
-      ],
-      "heading": {
-        "type": "linear",
-        "startDeg": 0,
-        "endDeg": 90
-      },
-      "color": "#06b6d4",
-      "locked": false,
-      "waitAfterMs": 1500,
-      "waitAfterName": "Far Hive shot \u00b7 1.5 s"
-    },
-    {
-      "id": "blue-loading-zone",
-      "kind": "atomic",
-      "name": "Loading Zone",
-      "endPoint": {
-        "x": 126,
-        "y": 36,
-        "name": "Loading Zone"
-      },
-      "controlPoints": [
-        {
-          "x": 124,
-          "y": 18
-        }
-      ],
-      "heading": {
-        "type": "linear",
-        "startDeg": 90,
-        "endDeg": 0
-      },
-      "color": "#8b5cf6",
-      "locked": false,
-      "waitAfterMs": 1000,
-      "waitAfterName": "Loading wait \u00b7 intake ON"
-    },
-    {
-      "id": "blue-left-flower-entry",
-      "kind": "atomic",
-      "name": "Left flower turn",
-      "endPoint": {
-        "x": 124,
-        "y": 36,
-        "name": "Left lane"
+        "x": 96.7,
+        "y": 15.5,
+        "name": "Into rear flower (intake ON)"
       },
       "controlPoints": [],
       "heading": {
         "type": "linear",
-        "startDeg": 0,
-        "endDeg": 90
-      },
-      "color": "#3b82f6",
-      "locked": false
-    },
-    {
-      "id": "blue-left-flower-lane",
-      "kind": "atomic",
-      "name": "Left flower lane",
-      "endPoint": {
-        "x": 124,
-        "y": 96,
-        "name": "Left flower lane end"
-      },
-      "controlPoints": [],
-      "heading": {
-        "type": "constant",
-        "degrees": 90
-      },
-      "color": "#3b82f6",
-      "locked": false
-    },
-    {
-      "id": "blue-left-flower-approach",
-      "kind": "atomic",
-      "name": "Left flower approach",
-      "endPoint": {
-        "x": 126,
-        "y": 96,
-        "name": "Left flower"
-      },
-      "controlPoints": [],
-      "heading": {
-        "type": "linear",
-        "startDeg": 90,
-        "endDeg": 0
-      },
-      "color": "#3b82f6",
-      "locked": false,
-      "waitAfterMs": 1750,
-      "waitAfterName": "Place 0.75 s, then collect 1 s"
-    },
-    {
-      "id": "blue-rear-flower-turn",
-      "kind": "atomic",
-      "name": "Rear flower turn",
-      "endPoint": {
-        "x": 124,
-        "y": 96,
-        "name": "Rear lane"
-      },
-      "controlPoints": [],
-      "heading": {
-        "type": "linear",
-        "startDeg": 0,
+        "startDeg": 160,
         "endDeg": 270
       },
-      "color": "#06b6d4",
-      "locked": false
+      "color": "#a855f7",
+      "locked": false,
+      "waitAfterMs": 900,
+      "waitAfterName": "Flower dwell, intake ON (AutoConfig.FLOWER_DWELL_SECONDS)"
     },
     {
-      "id": "blue-rear-flower-curve",
+      "id": "blue-flower-to-far",
       "kind": "atomic",
-      "name": "Rear flower curve",
+      "name": "Back to far spot",
       "endPoint": {
-        "x": 96,
-        "y": 18,
-        "name": "Rear flower"
+        "x": 96.7,
+        "y": 26.0,
+        "name": "Back to far spot"
       },
-      "controlPoints": [
-        {
-          "x": 124,
-          "y": 18
-        }
-      ],
+      "controlPoints": [],
       "heading": {
         "type": "linear",
         "startDeg": 270,
-        "endDeg": 270
+        "endDeg": 160
       },
-      "color": "#06b6d4",
+      "color": "#a855f7",
       "locked": false,
-      "waitAfterMs": 1750,
-      "waitAfterName": "Place 0.75 s, then collect 1 s"
-    },
-    {
-      "id": "blue-near-hive-turn",
-      "kind": "atomic",
-      "name": "Near Hive turn",
-      "endPoint": {
-        "x": 124,
-        "y": 32,
-        "name": "Near Hive corner"
-      },
-      "controlPoints": [
-        {
-          "x": 124,
-          "y": 18
-        }
-      ],
-      "heading": {
-        "type": "linear",
-        "startDeg": 270,
-        "endDeg": 89
-      },
-      "color": "#06b6d4",
-      "locked": false
-    },
-    {
-      "id": "blue-near-hive-curve",
-      "kind": "atomic",
-      "name": "Near Hive curve",
-      "endPoint": {
-        "x": 84.75,
-        "y": 126,
-        "name": "Near Hive standoff"
-      },
-      "controlPoints": [
-        {
-          "x": 124,
-          "y": 130
-        }
-      ],
-      "heading": {
-        "type": "linear",
-        "startDeg": 89,
-        "endDeg": 270
-      },
-      "color": "#06b6d4",
-      "locked": false,
-      "waitAfterMs": 1500,
-      "waitAfterName": "Near Hive shot \u00b7 1.5 s"
+      "waitAfterMs": 2000,
+      "waitAfterName": "SHOOT flower load into the FAR cell (feed 2.0 s) = tip 2"
     },
     {
       "id": "blue-park",
       "kind": "atomic",
-      "name": "Park \u00b7 nominal finish",
+      "name": "Park in the loading zone (curve)",
       "endPoint": {
-        "x": 126,
-        "y": 36,
-        "name": "Human Player Loading Zone"
+        "x": 127.0,
+        "y": 38.0,
+        "name": "Park in the loading zone (curve)"
       },
       "controlPoints": [
         {
-          "x": 124,
-          "y": 130
+          "x": 114.0,
+          "y": 32.0
         }
       ],
       "heading": {
         "type": "linear",
-        "startDeg": 270,
-        "endDeg": 0
+        "startDeg": 160,
+        "endDeg": 270
       },
       "color": "#22c55e",
       "locked": false
@@ -308,55 +152,23 @@
   "sequence": [
     {
       "kind": "path",
-      "lineId": "blue-garden-entry"
+      "lineId": "blue-to-garden"
     },
     {
       "kind": "path",
-      "lineId": "blue-garden-curve"
+      "lineId": "blue-into-garden"
     },
     {
       "kind": "path",
-      "lineId": "blue-garden-line"
+      "lineId": "blue-garden-to-far"
     },
     {
       "kind": "path",
-      "lineId": "blue-far-hive-approach"
+      "lineId": "blue-into-flower"
     },
     {
       "kind": "path",
-      "lineId": "blue-far-hive-curve"
-    },
-    {
-      "kind": "path",
-      "lineId": "blue-loading-zone"
-    },
-    {
-      "kind": "path",
-      "lineId": "blue-left-flower-entry"
-    },
-    {
-      "kind": "path",
-      "lineId": "blue-left-flower-lane"
-    },
-    {
-      "kind": "path",
-      "lineId": "blue-left-flower-approach"
-    },
-    {
-      "kind": "path",
-      "lineId": "blue-rear-flower-turn"
-    },
-    {
-      "kind": "path",
-      "lineId": "blue-rear-flower-curve"
-    },
-    {
-      "kind": "path",
-      "lineId": "blue-near-hive-turn"
-    },
-    {
-      "kind": "path",
-      "lineId": "blue-near-hive-curve"
+      "lineId": "blue-flower-to-far"
     },
     {
       "kind": "path",
@@ -364,19 +176,11 @@
     }
   ],
   "activePaths": [
-    "blue-garden-entry",
-    "blue-garden-curve",
-    "blue-garden-line",
-    "blue-far-hive-approach",
-    "blue-far-hive-curve",
-    "blue-loading-zone",
-    "blue-left-flower-entry",
-    "blue-left-flower-lane",
-    "blue-left-flower-approach",
-    "blue-rear-flower-turn",
-    "blue-rear-flower-curve",
-    "blue-near-hive-turn",
-    "blue-near-hive-curve",
+    "blue-to-garden",
+    "blue-into-garden",
+    "blue-garden-to-far",
+    "blue-into-flower",
+    "blue-flower-to-far",
     "blue-park"
   ],
   "fieldPoints": [],
@@ -388,9 +192,9 @@
     "rWidth": 18,
     "rHeight": 18,
     "safetyMargin": 1,
-    "maxVelocity": 30,
-    "maxAcceleration": 24,
-    "maxDeceleration": 24,
+    "maxVelocity": 45,
+    "maxAcceleration": 30,
+    "maxDeceleration": 35,
     "fieldMap": "biobuzz.webp",
     "showGhostPaths": false,
     "showOnionLayers": true,
