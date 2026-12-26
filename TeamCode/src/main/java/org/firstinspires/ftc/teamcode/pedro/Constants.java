@@ -15,7 +15,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.teamcode.RobotConfig;
+import org.firstinspires.ftc.teamcode.config.RobotConfig;
 
 /** Converts the central robot settings into PedroPathing configuration objects. */
 public final class Constants {
@@ -47,15 +47,6 @@ public final class Constants {
 
     /** Foresight values recorded from this robot's prior Pedro AutoTune (TeleOp and tuner speed caps). */
     public static final ForesightConfig FORESIGHT_CONFIG = foresight(60.0, 35.0, 45.0);
-
-    /**
-     * Same tuned Foresight values, but with the slower speed caps from {@link RobotConfig} so the
-     * autonomous route keeps spare motor power for its heading and position corrections.
-     */
-    public static final ForesightConfig AUTO_FORESIGHT_CONFIG = foresight(
-            RobotConfig.AUTO_MAX_VELOCITY,
-            RobotConfig.AUTO_MAX_ACCELERATION,
-            RobotConfig.AUTO_MAX_DECELERATION);
 
     /** The recorded AutoTune measurements; only the three motion caps differ between configs. */
     private static ForesightConfig foresight(double maxVelocity, double maxAcceleration,
@@ -96,12 +87,13 @@ public final class Constants {
         );
     }
 
-    /** Follower for the competition autonomous: Pinpoint localization, slower auto speed caps. */
-    public static Follower createForAuto(HardwareMap hardwareMap) {
+    /** Follower with explicit speed caps (used by the match auto: values come from config/AutoConfig). */
+    public static Follower createWithCaps(HardwareMap hardwareMap, double maxVelocity,
+                                          double maxAcceleration, double maxDeceleration) {
         return new Follower(
                 new PinpointLocalizer(hardwareMap, LOCALIZER_CONFIG),
                 new Mecanum(hardwareMap, DRIVETRAIN_CONFIG),
-                new Foresight(AUTO_FORESIGHT_CONFIG)
+                new Foresight(foresight(maxVelocity, maxAcceleration, maxDeceleration))
         );
     }
 
