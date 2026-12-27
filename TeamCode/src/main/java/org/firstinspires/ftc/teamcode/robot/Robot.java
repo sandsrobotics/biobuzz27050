@@ -50,6 +50,7 @@ public final class Robot {
     private double shotRpmNow;
     private boolean spinning, gateWanted;
     private double collectCommand, feedCommand;
+    private Boolean turretAimed;   // null = no turret aiming: the chassis must face the cell (see useTurretAim)
 
     public Robot(HardwareMap hardwareMap, boolean blue, Follower follower) {
         this(hardwareMap, blue, follower, true);
@@ -100,6 +101,11 @@ public final class Robot {
         return ShotTable.distanceToCell(blue, aimFar, p.x(), p.y());
     }
 
+    /** Too close to the HIVE for a shot to go in (ShotConfig.MIN_SHOT_DISTANCE_IN). */
+    public boolean tooCloseToShoot() {
+        return shotDistance() < ShotConfig.MIN_SHOT_DISTANCE_IN;
+    }
+
     /** Target flywheel RPM from the shot table, snapped to ShotConfig.RPM_STEP. */
     public double shotRpm() {
         double rpm = ShotTable.rpm(shotDistance());
@@ -113,8 +119,15 @@ public final class Robot {
         return launcher.atSpeed(lastMs);
     }
 
+    /**
+     * For a TeleOp with turret auto aim (VKTelOp): pass whether the TURRET is on the cell every loop, and
+     * that replaces the chassis-facing check below. null = back to chassis aiming. Auto never calls this.
+     */
+    public void useTurretAim(Boolean turretOnTarget) { turretAimed = turretOnTarget; }
+
     /** The whole robot faces the selected cell; a recent Limelight frame may tighten the check. */
     public boolean aimed() {
+        if (turretAimed != null) return turretAimed;
         if (Math.abs(aimErrorDegrees()) > ShotConfig.CHASSIS_AIM_TOLERANCE_DEGREES) return false;
         double err = camera.lastErrorDegrees();
         boolean recent = camera.secondsSinceSeen(lastMs) < 0.5 && !Double.isNaN(err);
@@ -159,6 +172,7 @@ public final class Robot {
             return String.format(java.util.Locale.US, "flywheels %.0f / %.0f rpm (target %.0f)", launcher.rpm1(), launcher.rpm2(), shotRpmNow);
         }
         if (!aimed()) {
+            if (turretAimed != null) return "turret not on the cell yet (see \"Turret angle / target\")";
             double err = camera.lastErrorDegrees();
             if (Math.abs(aimErrorDegrees()) > ShotConfig.CHASSIS_AIM_TOLERANCE_DEGREES) {
                 return String.format(java.util.Locale.US, "turn robot toward target (%.1f deg left/right)", aimErrorDegrees());

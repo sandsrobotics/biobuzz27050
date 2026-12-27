@@ -1,6 +1,6 @@
 package org.firstinspires.ftc.teamcode.config;
 
-/** The Limelight (AprilTags on the HIVE). */
+/** The Limelight (AprilTags on the HIVE), and the HIVE WEBCAM on the turret (CameraAimTeleOp). */
 public final class VisionConfig {
     private VisionConfig() { }
 
@@ -19,4 +19,17 @@ public final class VisionConfig {
     // ---- up-cell detection (HiveCamera) -----------------------------------------------------
     public static final double UP_CELL_LOWER_BY_INCHES = 4.0;   // tags on the DOWN cell sit this much lower
     public static final long UP_CELL_MAX_AGE_MS = 250;
+
+    // ---- HIVE WEBCAM (Logitech on the turret, read with the SDK's OpenCV AprilTag finder) ----
+    /** Name in the Driver Station configuration. */
+    public static final String HIVE_WEBCAM = "camera";
+    /** 640x480 has lens calibration in the SDK for the Logitech webcams; without it range/angle are wrong. */
+    public static final int HIVE_WIDTH = 640, HIVE_HEIGHT = 480;
+    /** Higher = faster but sees tags only from closer. Try 3 if the loop is slow. */
+    public static final float HIVE_DECIMATION = 2.0f;
+    /** Manual exposure (ms) stops motion blur; 0 = auto. Try 6 with gain 200 if tags drop out while turning. */
+    public static final int HIVE_EXPOSURE_MS = 0;
+    public static final int HIVE_GAIN = 200;
+    /** true if the webcam is mounted upside down (picture flipped, left and right swapped). */
+    public static final boolean HIVE_WEBCAM_UPSIDE_DOWN = false;
 }

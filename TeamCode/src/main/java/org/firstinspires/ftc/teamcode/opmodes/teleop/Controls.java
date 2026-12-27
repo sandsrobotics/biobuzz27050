@@ -22,17 +22,28 @@ import com.qualcomm.robotcore.hardware.Gamepad;
  *   D-PAD LEFT/RIGHT .. choose alliance in INIT         BACK ........... reset pose to the start location
  *   In INIT: D-pad left = RED, D-pad right = BLUE.
  *
+ *   VKTelOp CHANGES (turret robot; everything above stays the same unless listed here):
+ *   RIGHT TRIGGER ..... SHOOT: flywheels always spinning; tap = open blocker, wait, feed every ball, close
+ *   LEFT BUMPER ....... not used (no hand blocker button)
+ *   X ................. turret auto aim on / off (starts ON). Turning it back ON re-finds the hive:
+ *                       if the aim drifts, tap X twice.
+ *   LEFT TRIGGER + RIGHT STICK X .. auto aim OFF: turn the turret by hand (the robot does not turn)
+ *   BACK .............. tap = drive to the start spot; HOLD 1 s = reset pose there (odometry drifted)
+ *   D-PAD UP .......... not used: the flywheels spin by themselves once you have intaked
+ *   A ................. drives to the shooting spot WITHOUT turning (the turret aims)
+ *
  * Nothing depends on how hard you press: the triggers count as pressed past halfway. Only the sticks are analog.
  * Every "...pressed" method remembers the last state, so call each one exactly once per loop.
  */
 public final class Controls {
     private static final double STICK_DEADBAND = 0.05;
     private static final double TRIGGER_PRESSED = 0.5;   // a trigger counts as a button pressed past halfway
-    private static final double TAKEOVER_STICK = 0.10;   // moving a stick this far cancels an automatic drive
+    private static final double TAKEOVER_STICK = 0.30;   // pushing a stick this far (not drift) cancels an automatic drive
 
     private final Gamepad pad;
     private final Edge a = new Edge(), y = new Edge(), up = new Edge(), down = new Edge(),
-            back = new Edge(), shot = new Edge(), flower = new Edge(), intake = new Edge();
+            back = new Edge(), shot = new Edge(), flower = new Edge(), intake = new Edge(),
+            turretAim = new Edge();
 
     public Controls(Gamepad pad) { this.pad = pad; }
 
@@ -53,6 +64,12 @@ public final class Controls {
     public boolean flowerArmToggle() { return flower.pressed(pad.b); }
     public boolean intakeToggle() { return intake.pressed(pad.right_bumper); }
     public boolean resetPosition() { return back.pressed(pad.back); }
+    public boolean turretAimToggle() { return turretAim.pressed(pad.x); }
+
+    // ---- VKTelOp held -------------------------------------------------------------------------
+    public boolean backHeld() { return pad.back; }                                   // tap vs hold is timed by the OpMode
+    public boolean turretByHand() { return pad.left_trigger > TRIGGER_PRESSED; }     // left trigger: right stick turns the turret
+    public double turretStick() { return deadband(pad.right_stick_x); }             // stick right = turret right
 
     // ---- INIT only ----------------------------------------------------------------------------
     public boolean chooseRed() { return pad.dpad_left; }
@@ -60,8 +77,11 @@ public final class Controls {
 
     // ---- helpers ------------------------------------------------------------------------------
     /** True if the driver is steering: takes over from an automatic drive. */
-    public boolean driverIsSteering() {
-        return Math.abs(forward()) > TAKEOVER_STICK || Math.abs(turn()) > TAKEOVER_STICK || Math.abs(strafe()) > TAKEOVER_STICK;
+    public boolean driverIsSteering() { return isSteering(forward(), strafe(), turn()); }
+
+    /** True if these stick values are a deliberate push (not drift). */
+    public static boolean isSteering(double forward, double strafe, double turn) {
+        return Math.abs(forward) > TAKEOVER_STICK || Math.abs(turn) > TAKEOVER_STICK || Math.abs(strafe) > TAKEOVER_STICK;
     }
 
     public void rumble(int ms) { pad.rumble(ms); }

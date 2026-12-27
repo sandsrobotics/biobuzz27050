@@ -9,8 +9,11 @@ import org.firstinspires.ftc.teamcode.opmodes.auto.MatchRoute.Move;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Closed-loop waypoint driving through the same Follower.manual() interface used by TeleOp. */
-final class ManualPathDrive {
+/**
+ * Closed-loop waypoint driving through the same Follower.manual() interface used by TeleOp.
+ * Used by MatchAuto and by VKTelOp's drive-to-spot buttons (Pedro's follow() does not drive this robot).
+ */
+public final class ManualPathDrive {
     private static final double ARRIVE_IN = 4.0;
     private static final double HEADING_TOLERANCE_DEG = 4.0;
     private static final double MIN_TRANSLATION = 0.60;
@@ -36,12 +39,12 @@ final class ManualPathDrive {
     private String targetLabel = "idle";
     private double forwardCommand, strafeCommand, turnCommand;
 
-    ManualPathDrive(Follower follower, boolean blue) {
+    public ManualPathDrive(Follower follower, boolean blue) {
         this.follower = follower;
         this.blue = blue;
     }
 
-    void begin(Move move) {
+    public void begin(Move move) {
         targets.clear();
         targetIndex = 0;
         int samples = Math.max(1, (int) Math.ceil(move.length() / 8.0));
@@ -53,7 +56,7 @@ final class ManualPathDrive {
         }
     }
 
-    boolean updateMove() {
+    public boolean updateMove() {
         while (targetIndex < targets.size()) {
             Target target = targets.get(targetIndex);
             Pose pose = follower.pose();
@@ -104,12 +107,12 @@ final class ManualPathDrive {
         return false;
     }
 
-    void stop() {
+    public void stop() {
         command(0, 0, 0);
         targetLabel = "stopped";
     }
 
-    String targetLabel() { return targetLabel; }
+    public String targetLabel() { return targetLabel; }
     double forwardCommand() { return forwardCommand; }
     double strafeCommand() { return strafeCommand; }
     double turnCommand() { return turnCommand; }

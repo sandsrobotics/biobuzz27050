@@ -18,6 +18,13 @@ public final class ShotConfig {
             {68.5, 1675.0},
     };
 
+    /**
+     * Closer than this (inches, same number as the "Distance" telemetry line) a shot can't go in, so VKTelOp
+     * refuses to start a burst and stops one that is running. GUESS = the closest table point: drive in
+     * until shots stop scoring, read "Distance", and put that number here.
+     */
+    public static final double MIN_SHOT_DISTANCE_IN = 24.0;
+
     /** Target RPM is rounded to this step so the motors are not re-commanded for tiny pose changes. */
     public static final double RPM_STEP = 1.0;
 
