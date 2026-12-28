@@ -30,7 +30,7 @@ public abstract class RouteOnlyAuto extends OpMode {
     @Override
     public void init() {
         follower = Constants.createWithCaps(hardwareMap, AutoConfig.MAX_VELOCITY,
-                AutoConfig.MAX_ACCELERATION, AutoConfig.MAX_DECELERATION);
+                AutoConfig.MAX_DECELERATION);
         drive = new ManualPathDrive(follower, blue());
         follower.setPose(MovePaths.pose(blue(), FieldConfig.START));
         moves.add(MatchRoute.CLEAR_WALL);

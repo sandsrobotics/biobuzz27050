@@ -57,7 +57,7 @@ public abstract class MatchAuto extends OpMode {
         telemetry.setMsTransmissionInterval(200);
         Pose start = MovePaths.pose(blue(), FieldConfig.START);
         robot = new Robot(hardwareMap, blue(), Constants.createWithCaps(hardwareMap,
-                AutoConfig.MAX_VELOCITY, AutoConfig.MAX_ACCELERATION, AutoConfig.MAX_DECELERATION), false);
+                AutoConfig.MAX_VELOCITY, AutoConfig.MAX_DECELERATION), false);
         manualDrive = new ManualPathDrive(robot.follower, blue());
         robot.follower.setPose(start);
         robot.follower.update();

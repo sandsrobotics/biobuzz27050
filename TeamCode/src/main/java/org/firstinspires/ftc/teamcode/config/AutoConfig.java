@@ -15,7 +15,6 @@ public final class AutoConfig {
 
     // ---- speed (in/s, in/s^2). Raise in steps of 5 and only after a clean full run. ---------
     public static final double MAX_VELOCITY = 45.0;
-    public static final double MAX_ACCELERATION = 30.0;
     public static final double MAX_DECELERATION = 35.0;
 
     // ---- shooting -------------------------------------------------------------------------

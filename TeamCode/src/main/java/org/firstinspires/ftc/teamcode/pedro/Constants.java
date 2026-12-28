@@ -46,11 +46,12 @@ public final class Constants {
     });
 
     /** Foresight values from the latest Pedro AutoTune (TeleOp and tuner speed caps). */
-    public static final ForesightConfig FORESIGHT_CONFIG = foresight(60.0, 35.0, 45.0);
+    public static final ForesightConfig FORESIGHT_CONFIG = foresight(60.0, 45.0);
 
     /** The recorded AutoTune measurements; match auto can supply separate motion constraints. */
-    private static ForesightConfig foresight(double maxVelocity, double maxAcceleration,
-                                             double maxDeceleration) {
+    // No acceleration limit on purpose: Pedro targets (current speed + limit * loop time), which from rest is
+    // too little power to overcome friction, so follow() never gets the robot moving.
+    private static ForesightConfig foresight(double maxVelocity, double maxDeceleration) {
         return new ForesightConfig(c -> {
             Controller primaryForward = Controller.proportional(0.44181753842991406);
             Controller secondaryForward = Controller.proportional(0.16323977486779992);
@@ -73,12 +74,11 @@ public final class Constants {
             c.naturalForwardDeceleration.set(24.7456888162842);
             c.naturalStrafeDeceleration.set(73.63287947301117);
             c.maxVelocityConstraint.set(maxVelocity);
-            c.maxAccelerationConstraint.set(maxAcceleration);
             c.maxDecelerationConstraint.set(maxDeceleration);
         });
     }
 
-    /** Follower for TeleOp, tuners and practice routes (60 / 35 / 45 speed caps). */
+    /** Follower for TeleOp, tuners and practice routes (speed cap 60, deceleration cap 45). */
     public static Follower create(HardwareMap hardwareMap) {
         return new Follower(
                 new PinpointLocalizer(hardwareMap, LOCALIZER_CONFIG),
@@ -88,12 +88,11 @@ public final class Constants {
     }
 
     /** Follower with explicit speed caps (used by the match auto: values come from config/AutoConfig). */
-    public static Follower createWithCaps(HardwareMap hardwareMap, double maxVelocity,
-                                          double maxAcceleration, double maxDeceleration) {
+    public static Follower createWithCaps(HardwareMap hardwareMap, double maxVelocity, double maxDeceleration) {
         return new Follower(
                 new PinpointLocalizer(hardwareMap, LOCALIZER_CONFIG),
                 new Mecanum(hardwareMap, DRIVETRAIN_CONFIG),
-                new Foresight(foresight(maxVelocity, maxAcceleration, maxDeceleration))
+                new Foresight(foresight(maxVelocity, maxDeceleration))
         );
     }
 
