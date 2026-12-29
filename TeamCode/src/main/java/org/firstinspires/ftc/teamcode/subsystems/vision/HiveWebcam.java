@@ -11,6 +11,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.config.VisionConfig;
 import org.firstinspires.ftc.vision.VisionPortal;
+import org.firstinspires.ftc.vision.VisionProcessor;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagGameDatabase;
@@ -96,7 +97,8 @@ public class HiveWebcam {
     private String seen = "none";
     private boolean otherCellSeen = false;
 
-    public HiveWebcam(HardwareMap hardwareMap, boolean redAlliance) {
+    /** extra: more processors to feed from the same camera (e.g. a Panels stream). */
+    public HiveWebcam(HardwareMap hardwareMap, boolean redAlliance, VisionProcessor... extra) {
         this.redAlliance = redAlliance;
         WebcamName webcam = hardwareMap.tryGet(WebcamName.class, VisionConfig.HIVE_WEBCAM);
         if (webcam == null) {
@@ -110,12 +112,13 @@ public class HiveWebcam {
                 .build();
         tags.setDecimation(VisionConfig.HIVE_DECIMATION);
         // The Driver Station "Camera Stream" menu shows this camera with the tags outlined.
-        portal = new VisionPortal.Builder()
+        VisionPortal.Builder builder = new VisionPortal.Builder()
                 .setCamera(webcam)
                 .setCameraResolution(new Size(VisionConfig.HIVE_WIDTH, VisionConfig.HIVE_HEIGHT))
                 .addProcessor(tags)
-                .enableLiveView(false)
-                .build();
+                .enableLiveView(false);
+        for (VisionProcessor processor : extra) builder.addProcessor(processor);
+        portal = builder.build();
     }
 
     // ----------------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.tests;
 
+import com.bylazar.camerastream.PanelsCameraStream;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -8,6 +9,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.ZZ.ZZ_CameraStream;
 import org.firstinspires.ftc.teamcode.config.FlowerArmConfig;
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
 import org.firstinspires.ftc.teamcode.config.ShotConfig;
@@ -21,6 +23,7 @@ import org.firstinspires.ftc.teamcode.subsystems.FlowerArm;
 import org.firstinspires.ftc.teamcode.subsystems.PinpointCheck;
 import org.firstinspires.ftc.teamcode.subsystems.ShotTable;
 import org.firstinspires.ftc.teamcode.subsystems.vision.HiveCamera;
+import org.firstinspires.ftc.teamcode.subsystems.vision.HiveWebcam;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,6 +50,7 @@ public final class TestSuite extends OpMode {
         tests.add(new LauncherTest());
         tests.add(new FlowerArmTest());
         tests.add(new CameraTest());
+        tests.add(new WebcamTest());
         tests.add(new ShotTableTest());
         tests.add(new OdometryTest());
         clock.reset();
@@ -222,6 +226,53 @@ public final class TestSuite extends OpMode {
             telemetry.addData("Status", camera.status());
         }
         void stop() { camera.stop(); }
+    }
+
+    /** What the webcam sees of the HIVE AprilTags, with the live picture on Panels. Moves nothing. */
+    private final class WebcamTest extends Test {
+        private static final int STREAM_FPS = 15;
+        private HiveWebcam camera;
+        private HiveWebcam.Cell cell = HiveWebcam.Cell.SCOREBOARD;
+        private boolean blue, prevX, prevY;
+        private HiveWebcam.Target last;
+        private double lastSeenMs;
+        String name() { return "Webcam / AprilTags"; }
+        String about() { return "X = scoreboard / audience cell, Y = red / blue. Point the webcam at the HIVE; live picture is on Panels Camera Stream."; }
+        void start() { open(); }
+        void loop(Gamepad p, double now) {
+            if (p.x && !prevX) { cell = HiveWebcam.other(cell); last = null; }
+            if (p.y && !prevY) { blue = !blue; close(); open(); }   // the alliance picks the tag IDs
+            prevX = p.x; prevY = p.y;
+            HiveWebcam.Target t = camera.update(cell);              // null = no new frame or cell not seen
+            if (t != null) { last = t; lastSeenMs = now; }
+            int first = HiveWebcam.firstTagId(!blue, cell);
+            telemetry.addData("Webcam", camera.status());
+            telemetry.addData("Looking for", "%s %s cell (tags %d-%d)", blue ? "BLUE" : "RED", cell, first, first + 3);
+            telemetry.addData("Tags seen", camera.tagsSeen());
+            if (last == null) {
+                telemetry.addData("Cell", "not seen yet");
+            } else {
+                telemetry.addData("Cell", "seen %.1f s ago, %s", (now - lastSeenMs) / 1000.0, last.source);
+                telemetry.addData("Bearing (+ = left)", "%.1f deg", last.bearingDeg);
+                telemetry.addData("Range", "%.1f in (right %.1f, forward %.1f, up %.1f)",
+                        last.rangeIn, last.rightIn, last.forwardIn, last.upIn);
+            }
+        }
+        void stop() { close(); }
+
+        private void open() {
+            last = null;
+            ZZ_CameraStream stream = new ZZ_CameraStream();
+            camera = new HiveWebcam(hardwareMap, !blue, stream);
+            if (camera.present()) PanelsCameraStream.INSTANCE.startStream(stream, STREAM_FPS);
+        }
+
+        private void close() {
+            if (camera == null) return;
+            if (camera.present()) PanelsCameraStream.INSTANCE.stopStream();
+            camera.close();
+            camera = null;
+        }
     }
 
     /** The shot table as a calculator. */
