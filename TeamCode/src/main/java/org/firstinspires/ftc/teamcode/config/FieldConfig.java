@@ -54,15 +54,15 @@ public final class FieldConfig {
     /**
      * MANUAL G304 has no fixed start spots: anywhere touching the perimeter wall, fully on our side (red =
      * tile columns A-C, x below CENTER), not touching a FLOWER, not in the LOADING ZONE.
-     * On the robot, the y = 0 wall in our frame is the SCORING side (checked on the field 2026-12-28).
-     * SCORING-side start = the auto's START: back against the y = 0 wall, facing the HIVE.
+     * The y = 0 wall is the AUDIENCE side.
+     * AUDIENCE-side start = the auto's START: back against the y = 0 wall, facing the HIVE.
      */
-    public static final double[] START_SCORING = START;
+    public static final double[] START_AUDIENCE = START;
     /**
-     * AUDIENCE-side start: back against the far (y = FIELD_IN) wall, facing the HIVE, right side just left of
+     * SCORING-side start: back against the far (y = FIELD_IN) wall, facing the HIVE, right side just left of
      * the centre tile seam (C/D). Robot centre = Pinpoint tracking centre.
      */
-    public static final double[] START_AUDIENCE = {CENTER - ROBOT_HALF_IN - 0.5, FIELD_IN - ROBOT_HALF_IN, 270};
+    public static final double[] START_SCORING = {CENTER - ROBOT_HALF_IN - 0.5, FIELD_IN - ROBOT_HALF_IN, 270};
     /** Move straight forward from the wall before turning toward the garden. */
     public static final double[] START_CLEAR = {START[0], 14, START[2]};
     /** After the preload, turn left 90 degrees from the configured start heading to face the garden route. */

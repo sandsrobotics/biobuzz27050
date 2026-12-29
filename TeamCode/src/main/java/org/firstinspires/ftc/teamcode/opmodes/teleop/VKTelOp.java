@@ -125,7 +125,8 @@ public final class VKTelOp extends OpMode {
     }
 
     private void buildRobot() {
-        robot = new Robot(hardwareMap, blue, Constants.create(hardwareMap));
+        // false = color sorter off: color1/color2 are not responding. Remove it to sort again.
+        robot = new Robot(hardwareMap, blue, Constants.create(hardwareMap), false);
         if (poseCarriedOver && MatchState.blue == blue) {
             robot.follower.setPose(new Pose(MatchState.x, MatchState.y, MatchState.headingRadians));
         } else {
