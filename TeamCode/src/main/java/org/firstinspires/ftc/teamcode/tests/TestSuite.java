@@ -6,9 +6,11 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DistanceSensor;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.ZZ.ZZ_CameraStream;
 import org.firstinspires.ftc.teamcode.config.FlowerArmConfig;
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
@@ -53,6 +55,7 @@ public final class TestSuite extends OpMode {
         tests.add(new WebcamTest());
         tests.add(new ShotTableTest());
         tests.add(new OdometryTest());
+        tests.add(new RangeTest());
         clock.reset();
     }
 
@@ -307,6 +310,31 @@ public final class TestSuite extends OpMode {
             Pose pose = follower.pose();
             telemetry.addData("Pinpoint", pinpoint.summary());
             telemetry.addData("Pose", "x %.1f  y %.1f  heading %.0f deg", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
+        }
+    }
+
+    /** Distance from the two color sensors' built-in range finders. Moves nothing. */
+    private final class RangeTest extends Test {
+        private DistanceSensor top, bottom;
+        String name() { return "Range (color1 / color2)"; }
+        String about() { return "Hold a ball in front of each sensor and move it in and out; the distance should follow. Short range only."; }
+        void start() {
+            top = hardwareMap.tryGet(DistanceSensor.class, RobotConfig.COLOR_SENSOR_TOP);
+            bottom = hardwareMap.tryGet(DistanceSensor.class, RobotConfig.COLOR_SENSOR_BOTTOM);
+        }
+        void loop(Gamepad p, double now) {
+            show(RobotConfig.COLOR_SENSOR_TOP, top);
+            show(RobotConfig.COLOR_SENSOR_BOTTOM, bottom);
+        }
+
+        private void show(String name, DistanceSensor sensor) {
+            if (sensor == null) {
+                telemetry.addData(name, "NOT FOUND (no range sensor of this name in the Robot Configuration)");
+                return;
+            }
+            double cm = sensor.getDistance(DistanceUnit.CM);
+            if (Double.isNaN(cm) || cm >= DistanceSensor.distanceOutOfRange) telemetry.addData(name, "out of range");
+            else telemetry.addData(name, "%.1f cm  (%.2f in)", cm, cm / 2.54);
         }
     }
 }
