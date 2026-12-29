@@ -37,8 +37,8 @@ public final class Constants {
     public static final PinpointConfig LOCALIZER_CONFIG = new PinpointConfig(c -> {
         c.name.set(RobotConfig.PINPOINT);
         c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        c.xPodOffset.set(-3.5);
-        c.yPodOffset.set(-7.3125);
+        c.xPodOffset.set(0.0);      // tracking centre = middle of the robot (was -3.5)
+        c.yPodOffset.set(0.0);      // (was -7.3125)
         c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
         c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
         c.globalDistanceUnit.set(DistanceUnit.INCH);

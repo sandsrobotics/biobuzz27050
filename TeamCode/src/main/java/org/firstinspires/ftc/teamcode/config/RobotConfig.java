@@ -32,7 +32,7 @@ public final class RobotConfig {
     // ---- sensors and servo used by the Two Ball Spin color diverter -------------------------
     public static final String COLOR_SENSOR_TOP = "color1";
     public static final String COLOR_SENSOR_BOTTOM = "color2";
-    public static final String WEBCAM = "Webcam 1";
+    public static final String WEBCAM = "camera";
     public static final String COLOR_SORTER_SERVO = "servo0";
 
     // ---- sensors ----

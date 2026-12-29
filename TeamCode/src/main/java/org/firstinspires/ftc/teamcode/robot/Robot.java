@@ -79,13 +79,27 @@ public final class Robot {
         double now = clock.milliseconds();
         lastMs = now;
         follower.update();
+        mark(T_ODOMETRY);
         camera.update(now, FieldConfig.isRear(blue, aimFar));
+        mark(T_LIMELIGHT);
         shotRpmNow = shotRpm();
-        launcher.update(shotRpmNow, now);
+        launcher.update(shotRpmNow, now);   // first motor read: the hub's bulk read happens here
         intake.read();
+        mark(T_MOTOR_READS);
         if (colorSorter != null) colorSorter.update();
+        mark(T_COLOR);
         checkHealth(now);
+        mark(T_HEALTH);
     }
+
+    // ---- loop timing (optional: a TeleOp passes a LoopTimer whose first sections are these) ----------
+    public static final int T_ODOMETRY = 0, T_LIMELIGHT = 1, T_MOTOR_READS = 2, T_COLOR = 3, T_HEALTH = 4;
+    public static final String[] TIMER_SECTIONS = {"odometry+wheels", "limelight", "motor reads", "color sensors", "health"};
+    private LoopTimer timer;
+
+    public void timeWith(LoopTimer timer) { this.timer = timer; }
+
+    private void mark(int section) { if (timer != null) timer.mark(section); }
 
     public double nowMs() { return lastMs; }
 

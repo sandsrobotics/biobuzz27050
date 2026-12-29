@@ -24,19 +24,20 @@ public final class ShotTable {
         return copy;
     }
 
-    /** RPM for a distance. Between points: straight line. Outside the table: nearest point. */
+    /**
+     * RPM for a distance: a straight line through the table points. Between points it follows that segment;
+     * outside the table it keeps going along the first / last segment's line (with only two points, one line
+     * through both is used at every distance).
+     */
     public static double rpm(double distance) {
         if (!Double.isFinite(distance) || TABLE.length == 0) return 0.0;
-        if (distance <= TABLE[0][0]) return TABLE[0][1];
-        for (int i = 1; i < TABLE.length; i++) {
-            if (distance <= TABLE[i][0]) {
-                double span = TABLE[i][0] - TABLE[i - 1][0];
-                if (span <= 0) return TABLE[i][1];
-                double f = (distance - TABLE[i - 1][0]) / span;
-                return TABLE[i - 1][1] + f * (TABLE[i][1] - TABLE[i - 1][1]);
-            }
-        }
-        return TABLE[TABLE.length - 1][1];
+        if (TABLE.length == 1) return TABLE[0][1];
+        int i = 1;
+        while (i < TABLE.length - 1 && distance > TABLE[i][0]) i++;
+        double span = TABLE[i][0] - TABLE[i - 1][0];
+        if (span <= 0) return TABLE[i][1];
+        double f = (distance - TABLE[i - 1][0]) / span;
+        return Math.max(0.0, TABLE[i - 1][1] + f * (TABLE[i][1] - TABLE[i - 1][1]));
     }
 
     /** True if the robot is on the rear half, so it would be shooting the rear CELL. */

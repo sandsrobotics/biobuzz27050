@@ -4,7 +4,6 @@ import android.graphics.Color;
 
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.NormalizedColorSensor;
-import com.qualcomm.robotcore.hardware.NormalizedRGBA;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.config.ColorSorterConfig;
@@ -33,15 +32,21 @@ public final class ColorSorter {
         bottom.setGain((float) ColorSorterConfig.SENSOR_GAIN);
     }
 
-    /** Call every robot loop; the I2C sensors are read only once every configured interval. */
+    /**
+     * Call every robot loop; each I2C sensor is read once every configured interval. The two reads are
+     * half an interval apart so no single loop pays for both (each read is a slow I2C transfer).
+     */
     public void update() {
-        if (++loops % ColorSorterConfig.LOOP_INTERVAL != 0) return;
-        NormalizedRGBA rgba = top.getNormalizedColors();
-        Color.colorToHSV(rgba.toColor(), topHsv);
-        topSeen = classify(topHsv, topSeen);
-        rgba = bottom.getNormalizedColors();
-        Color.colorToHSV(rgba.toColor(), bottomHsv);
-        bottomSeen = classify(bottomHsv, bottomSeen);
+        int phase = ++loops % ColorSorterConfig.LOOP_INTERVAL;
+        if (phase == 0) {
+            Color.colorToHSV(top.getNormalizedColors().toColor(), topHsv);
+            topSeen = classify(topHsv, topSeen);
+        } else if (phase == ColorSorterConfig.LOOP_INTERVAL / 2) {
+            Color.colorToHSV(bottom.getNormalizedColors().toColor(), bottomHsv);
+            bottomSeen = classify(bottomHsv, bottomSeen);
+        } else {
+            return;
+        }
 
         Seen next = topSeen == Seen.NECTAR || bottomSeen == Seen.NECTAR ? Seen.NECTAR
                 : topSeen == Seen.POLLEN || bottomSeen == Seen.POLLEN ? Seen.POLLEN : Seen.NONE;

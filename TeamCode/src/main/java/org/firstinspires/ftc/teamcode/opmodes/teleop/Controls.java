@@ -31,6 +31,7 @@ import com.qualcomm.robotcore.hardware.Gamepad;
  *   BACK .............. tap = drive to the start spot; HOLD 1 s = reset pose there (odometry drifted)
  *   D-PAD UP .......... not used: the flywheels spin by themselves once you have intaked
  *   A ................. drives to the shooting spot WITHOUT turning (the turret aims)
+ *   In INIT: D-pad up = start on the SCORING side, D-pad down = start on the AUDIENCE side.
  *
  * Nothing depends on how hard you press: the triggers count as pressed past halfway. Only the sticks are analog.
  * Every "...pressed" method remembers the last state, so call each one exactly once per loop.
@@ -74,6 +75,8 @@ public final class Controls {
     // ---- INIT only ----------------------------------------------------------------------------
     public boolean chooseRed() { return pad.dpad_left; }
     public boolean chooseBlue() { return pad.dpad_right; }
+    public boolean chooseAudienceStart() { return pad.dpad_down; }   // VKTelOp: robot starts at the audience wall
+    public boolean chooseScoringStart() { return pad.dpad_up; }      // VKTelOp: robot starts at the scoring (rear) wall
 
     // ---- helpers ------------------------------------------------------------------------------
     /** True if the driver is steering: takes over from an automatic drive. */

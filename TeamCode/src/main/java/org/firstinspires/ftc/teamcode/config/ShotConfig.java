@@ -6,16 +6,19 @@ package org.firstinspires.ftc.teamcode.config;
  *
  * HOW TO ADD A MEASURED POINT: add ONE line to POINTS: {distance in inches, RPM}.
  * Read the distance from the Driver Station line "Shot range", find the RPM that scores
- * there, add the row. Order does not matter. Between points the RPM is linearly interpolated;
- * outside the table it stays at the nearest point.
+ * there, add the row. Order does not matter. The RPM follows a straight line through the points,
+ * and keeps going along that line past the first and last point.
  */
 public final class ShotConfig {
     private ShotConfig() { }
 
+    /**
+     * Distance = floor inches from the robot's centre to the CELL REFERENCE POINT: the midpoint of the bottom
+     * edge of the cell's outward-facing face (cell up), dropped straight down to the floor.
+     */
     public static final double[][] POINTS = {
-            {24.0, 1675.0},
-            {48.5, 1675.0},   // requested auto start distance from the near HIVE
-            {68.5, 1675.0},
+            {41.0, 1675.0},
+            {58.0, 1780.0},   // field corner: scores well here
     };
 
     /**
@@ -47,9 +50,16 @@ public final class ShotConfig {
     public static final double LAUNCHER_F = 12.4;
 
     /** Transfer roller speed while shooting. */
-    public static final double TRANSFER_RPM = 500.0;       // TwoBallSpinTest starting transfer target
+    public static final double TRANSFER_RPM = 800.0;       // was 500 (TwoBallSpinTest start); motor max ~1150
     /** TeleOp burst: after one tap the gates stay open and the intake feeds for this long (all balls go out in one burst). */
     public static final double BURST_SECONDS = 4.5;
+    /**
+     * During a burst the feed PAUSES when either flywheel falls this many RPM under the target (a ball just
+     * took its speed), so the next ball doesn't go out slow and short. BURST_SECONDS counts only feeding time.
+     */
+    public static final double FEED_PAUSE_DROP_RPM = 100.0;
+    /** ...and starts again once both flywheels are back within this many RPM of the target. */
+    public static final double FEED_RESUME_RPM = 40.0;
     /** If the flywheels are not at speed and the chassis is not aimed this long after the tap, the burst is cancelled. */
     public static final double BURST_READY_TIMEOUT_SECONDS = 4.0;
 }
