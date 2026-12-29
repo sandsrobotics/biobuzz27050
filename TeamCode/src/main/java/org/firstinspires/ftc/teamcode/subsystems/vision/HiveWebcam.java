@@ -9,6 +9,7 @@ import org.firstinspires.ftc.robotcore.external.hardware.camera.controls.Exposur
 import org.firstinspires.ftc.robotcore.external.hardware.camera.controls.GainControl;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.teamcode.config.TurretConfig;
 import org.firstinspires.ftc.teamcode.config.VisionConfig;
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.VisionProcessor;
@@ -96,6 +97,8 @@ public class HiveWebcam {
     private boolean settingsDone = false;
     private String seen = "none";
     private boolean otherCellSeen = false;
+    private int frames;                                               // camera frames read so far
+    private final double[][] looks = new double[Cell.values().length][];   // {height, distance} per cell, last frame only
 
     /** extra: more processors to feed from the same camera (e.g. a Panels stream). */
     public HiveWebcam(HardwareMap hardwareMap, boolean redAlliance, VisionProcessor... extra) {
@@ -167,6 +170,8 @@ public class HiveWebcam {
         StringBuilder text = new StringBuilder();
         boolean other = false;
 
+        frames++;
+        for (Cell c : Cell.values()) looks[c.ordinal()] = look(fresh, c);
         for (AprilTagDetection detection : fresh) {
             frameNanos = Math.max(frameNanos, detection.frameAcquisitionNanoTime);
             if (detection instanceof AprilTagClusterDetection) {
@@ -196,15 +201,84 @@ public class HiveWebcam {
         double ageMs = (System.nanoTime() - frameNanos) / 1e6;
         if (ageMs < 0.0 || ageMs > MAX_FRAME_AGE_MS) return null;
         if (cluster != null) {
-            return new Target(cluster.ftcPose.x, cluster.ftcPose.y, cluster.ftcPose.z, ageMs,
+            return target(cluster.ftcPose.x, cluster.ftcPose.y, cluster.ftcPose.z, ageMs,
                     "cell pose (" + cluster.percentClusterFound + "% of tags)");
         }
         if (singles > 0) {
-            return new Target(rightSum / singles, forwardSum / singles, upSum / singles, ageMs,
+            return target(rightSum / singles, forwardSum / singles, upSum / singles, ageMs,
                     singles + " tag" + (singles == 1 ? "" : "s"));
         }
         return null;
     }
+
+    /** TurretAim takes out TurretConfig.CAMERA_PITCH_DEG; take out the rest here if the tilt was learned instead. */
+    private static Target target(double right, double forward, double up, double ageMs, String source) {
+        double flip = VisionConfig.HIVE_WEBCAM_UPSIDE_DOWN ? -1 : 1;
+        double t = Math.toRadians(tiltDeg() - TurretConfig.CAMERA_PITCH_DEG);
+        return new Target(right, forward * Math.cos(t) - flip * up * Math.sin(t),
+                up * Math.cos(t) + flip * forward * Math.sin(t), ageMs, source);
+    }
+
+    /**
+     * {height above the lens, distance along the floor} of one of our cells in this frame, inches, with the camera's
+     * tilt taken out. null = not in the frame.
+     */
+    private double[] look(List<AprilTagDetection> fresh, Cell cell) {
+        double up = 0, forward = 0;
+        int n = 0;
+        for (AprilTagDetection d : fresh) {
+            boolean whole = d instanceof AprilTagClusterDetection && ((AprilTagClusterDetection) d).metadata != null
+                    && ((AprilTagClusterDetection) d).metadata.name.equals(clusterName(redAlliance, cell));
+            boolean single = d instanceof AprilTagSingleDetection && isCellTag(((AprilTagSingleDetection) d).id, redAlliance, cell);
+            if (d.ftcPose == null || !(whole || single)) continue;
+            if (whole) { up = d.ftcPose.z; forward = d.ftcPose.y; n = 1; break; }
+            up += d.ftcPose.z;
+            forward += d.ftcPose.y;
+            n++;
+        }
+        if (n == 0) return null;
+        up = (VisionConfig.HIVE_WEBCAM_UPSIDE_DOWN ? -up : up) / n;
+        forward /= n;
+        double tilt = Math.toRadians(tiltDeg());
+        return new double[] {up * Math.cos(tilt) + forward * Math.sin(tilt), forward * Math.cos(tilt) - up * Math.sin(tilt)};
+    }
+
+    /** The camera's tilt worked out before the match, degrees. Static: the auto teaches the TeleOp. NaN = not yet. */
+    private static double learnedTiltDeg = Double.NaN;
+    private int tiltFrames, tiltFrame;
+
+    /** TurretConfig.CAMERA_PITCH_DEG if somebody measured it, else what learnTilt() found, else 0. */
+    public static double tiltDeg() {
+        return TurretConfig.CAMERA_PITCH_DEG != 0 || !tiltKnown() ? TurretConfig.CAMERA_PITCH_DEG : learnedTiltDeg;
+    }
+    public static boolean tiltKnown() { return TurretConfig.CAMERA_PITCH_DEG != 0 || !Double.isNaN(learnedTiltDeg); }
+
+    /**
+     * In INIT, robot standing still on its start spot: the floor distance to the cell is known and the camera measures the
+     * straight-line distance, so the cell's height, and from that the camera's tilt, follow. Good to about 5 degrees.
+     */
+    public void learnTilt(Cell cell, double floorDistanceIn) {
+        double[] seen = looks(cell);
+        if (seen == null || frames == tiltFrame) return;
+        tiltFrame = frames;
+        double range = Math.hypot(seen[0], seen[1]);
+        if (range <= floorDistanceIn) return;                    // impossible: not standing where we think
+        double tilt = tiltDeg() + Math.toDegrees(Math.acos(floorDistanceIn / range) - Math.atan2(seen[0], seen[1]));
+        if (tilt < -10 || tilt > 70) return;
+        tiltFrames = Math.min(tiltFrames + 1, 50);
+        learnedTiltDeg = tiltFrames == 1 ? tilt : learnedTiltDeg + (tilt - learnedTiltDeg) / tiltFrames;
+    }
+
+    /** For the Driver Station. */
+    public static String tiltText() {
+        if (Double.isNaN(learnedTiltDeg)) return tiltKnown() ? "" : ", tilt UNKNOWN (no cell in view)";
+        return String.format(java.util.Locale.US, ", tilt about %.0f deg (TurretConfig says %.0f)", learnedTiltDeg, TurretConfig.CAMERA_PITCH_DEG);
+    }
+
+    /** How a cell looked in the newest frame: {height, distance} in inches, or null. Used by HiveState. */
+    public double[] looks(Cell cell) { return looks[cell.ordinal()]; }
+    /** Counts camera frames: unchanged = nothing new to look at. */
+    public int frames() { return frames; }
 
     /** Short exposure stops motion blur. The camera must be streaming before it accepts this. */
     private void applyCameraSettings() {

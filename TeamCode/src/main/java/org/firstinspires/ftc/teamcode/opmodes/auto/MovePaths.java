@@ -21,6 +21,12 @@ public final class MovePaths {
                 FieldConfig.rotHeading(blue, p[2]));
     }
 
+    /** A real field pose as {x, y, heading degrees} in the RED frame (the routes are written once, in red coordinates). */
+    public static double[] redFrame(boolean blue, Pose p) {
+        return new double[] {FieldConfig.rotX(blue, p.x()), FieldConfig.rotY(blue, p.y()),
+                FieldConfig.rotHeading(blue, Math.toDegrees(p.heading()))};
+    }
+
     private static Pose control(boolean blue, double x, double y) {
         return POSES.of(FieldConfig.rotX(blue, x), FieldConfig.rotY(blue, y), 0);
     }

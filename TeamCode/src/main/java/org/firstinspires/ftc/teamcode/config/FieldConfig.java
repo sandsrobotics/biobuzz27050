@@ -22,8 +22,14 @@ public final class FieldConfig {
     public static final double CENTER = FIELD_IN / 2.0;
 
     // ---- the robot -----------------------------------------------------------------------
-    public static final double ROBOT_SIZE_IN = 18.0;            // MANUAL R102 / measured
+    public static final double ROBOT_SIZE_IN = 17.625;          // measured, flower arm UP
     public static final double ROBOT_HALF_IN = ROBOT_SIZE_IN / 2.0;
+    /** How far the flower arm sticks out past the FRONT (intake side) when it is down. Measured 6-8 in: keep the longest. */
+    public static final double FLOWER_ARM_REACH_IN = 8.0;
+    /** Gap left between the lowered arm's tip and the field wall at a FLOWER. */
+    public static final double ARM_WALL_GAP_IN = 1.25;
+    /** Robot centre to the wall when picking up from a FLOWER with the arm down. */
+    public static final double FLOWER_STOP_IN = ROBOT_HALF_IN + FLOWER_ARM_REACH_IN + ARM_WALL_GAP_IN;
     /** Extra clearance the collision test demands from walls and obstacles. */
     public static final double CLEARANCE_IN = 0.2;
 
@@ -38,6 +44,11 @@ public final class FieldConfig {
     public static final double HIVE_KEEPOUT_HALF_X = 24.7;
     public static final double HIVE_KEEPOUT_HALF_Y = 19.5;
 
+    /** MANUAL 10.3.1: the up cell starts with 3 NECTAR in it. */
+    public static final int NECTAR_IN_UP_CELL = 3;
+    /** GUESS: balls in the up cell that tip the HIVE (3 nectar + 4 preloads). Only used when no camera sees the HIVE. */
+    public static final int BALLS_TO_TIP = 7;
+
     // ---- FLOWERS: footprints on the perimeter wall (red coordinates) ----------------------
     public static final double FLOWER_WIDTH_IN = 8.0;           // GUESS: measure
     public static final double FLOWER_DEPTH_IN = 4.0;            // GUESS: how far it sticks out of the wall (robot front must stop here)
@@ -50,38 +61,41 @@ public final class FieldConfig {
     public static final double[] LOADING_ZONE = {0, 94.5, 11, 117.5};
 
     // ---- poses {x, y, heading degrees} (RED) ----------------------------------------------
-    public static final double[] START = {53, 9, 90};              // latest supplied path start; front faces near HIVE
+    public static final double[] START = {53, 9, 90};              // NEAR start: back to the wall by our GARDEN, facing the near cell
     /**
-     * MANUAL G304 has no fixed start spots: anywhere touching the perimeter wall, fully on our side (red =
-     * tile columns A-C, x below CENTER), not touching a FLOWER, not in the LOADING ZONE.
-     * The y = 0 wall is the AUDIENCE side.
-     * AUDIENCE-side start = the auto's START: back against the y = 0 wall, facing the HIVE.
+     * The other start: back against the wall behind the FAR cell, facing it, right side just left of the centre seam (C/D).
+     * MANUAL G304: anywhere touching the wall, fully on our side, not touching a FLOWER, not in the LOADING ZONE.
      */
-    public static final double[] START_AUDIENCE = START;
-    /**
-     * SCORING-side start: back against the far (y = FIELD_IN) wall, facing the HIVE, right side just left of
-     * the centre tile seam (C/D). Robot centre = Pinpoint tracking centre.
-     */
-    public static final double[] START_SCORING = {CENTER - ROBOT_HALF_IN - 0.5, FIELD_IN - ROBOT_HALF_IN, 270};
+    public static final double[] START_FAR = {CENTER - ROBOT_HALF_IN - 0.5, FIELD_IN - ROBOT_HALF_IN, 270};
     /** Move straight forward from the wall before turning toward the garden. */
     public static final double[] START_CLEAR = {START[0], 14, START[2]};
-    /** After the preload, turn left 90 degrees from the configured start heading to face the garden route. */
-    public static final double START_GARDEN_HEADING = 180.0;
-    public static final double[] START_GARDEN = {START_CLEAR[0], START_CLEAR[1], START_GARDEN_HEADING};
-    public static final double[] GARDEN_LINEUP = {27.7855, 12.4202, START_GARDEN_HEADING};
-    public static final double[] GARDEN_IN = {12, 14, START_GARDEN_HEADING}; // intake reaches garden with robot body clear of both walls
-    public static final double[] FAR_SPOT = {47.3, 118, 285.0};   // user path endpoint heading
-    public static final double[] FLOWER_IN = {47.3, 128.5, 90};   // TUNE: intake touching the rear FLOWER
-    /** Heading at the end of the flower return path (used as the dynamic park path start). */
-    public static final double[] FAR_RETURN = {47.3, 118, 280.0};
-    public static final double[] NEAR_SPOT = {40, 24, 58.6};      // front of chassis faces the audience HIVE cell
+    /**
+     * GARDEN: the balls lie along the AUDIENCE wall (x 1 to 10, about 1.5 in off the wall). The robot finishes turning
+     * before GARDEN_LINEUP, then sweeps along that wall facing the red wall, intake on. Hugging the wall is what makes the
+     * intake reach the balls: raise y only if the robot scrapes it.
+     */
+    public static final double GARDEN_SWEEP_Y = ROBOT_HALF_IN + 0.9;     // side of the robot 0.9 in off the wall
+    public static final double[] GARDEN_LINEUP = {27, GARDEN_SWEEP_Y, 180};
+    public static final double[] GARDEN_IN = {10.2, GARDEN_SWEEP_Y, 180};   // front 1.4 in off the red wall
+    /** Far shots: close to straight in front of the rear cell (12 deg off its centre line, 29 in away). */
+    public static final double[] FAR_SPOT = {52, 116, 235.0};   // the turret aims ~47 deg LEFT from here
+    /** Facing the rear FLOWER: the arm is lowered here, then the robot drives straight in. */
+    public static final double[] FLOWER_LINEUP = {REAR_FLOWER_X, 113, 90};
+    public static final double[] FLOWER_IN = {REAR_FLOWER_X, FIELD_IN - FLOWER_STOP_IN, 90};   // arm over the FLOWER, just off the wall
+    /** Second far shot: same spot, but the body only turns part way back; the turret aims ~83 deg RIGHT from here. */
+    public static final double[] FAR_RETURN = {52, 116, 5.0};
+    /** Near shots: diagonal to the cell, clear of a partner on the NEAR start. The turret aims ~40 deg RIGHT from here. */
+    public static final double[] NEAR_SPOT = {34, 26, 90};
+    /** The open lane between the HIVE and the red wall: the way round to the other end of the field. */
+    public static final double LANE_X = 24, LANE_Y = 72;
+    /** VKTelOp left bumper: straight in front of the near / far cell, just off the wall. */
+    public static final double[] FRONT_NEAR = {53, 12, 90}, FRONT_FAR = {60, 127.5, 270};
     public static final double[] SIDE_LINEUP = {24, 47.3, 180};
-    public static final double[] SIDE_IN = {13.5, 47.3, 180};     // TUNE: intake touching the side FLOWER
-    public static final double[] SWEEP_LINEUP = {38, 122, 180};
-    public static final double[] SWEEP_END = {16, 132, 180};      // TUNE: where the partner leaves balls
+    public static final double[] SIDE_IN = {FLOWER_STOP_IN, 47.3, 180};   // arm over the FLOWER, just off the wall
     /** CENTRE-WEST spot used by TeleOp button A; its heading is set for the chosen cell in MatchTeleOp. */
     public static final double[] MID_SPOT = {22, 72, 0};
-    public static final double[] PARK = {11.9421, 105.527, 90};   // supplied loading-zone endpoint
+    public static final double[] PARK = {11.9421, 105.527, 90};   // supplied loading-zone endpoint (TeleOp park button)
+    public static final double[] AUTO_PARK = {13, 105.527, 90};   // loading zone, 4 in off the wall (match auto)
 
     // ---- helpers (pure maths) ---------------------------------------------------------------
     public static double rotX(boolean blue, double x) { return blue ? FIELD_IN - x : x; }
@@ -92,8 +106,11 @@ public final class FieldConfig {
         return h < 0 ? h + 360.0 : h;
     }
 
-    /** The TeleOp start pose (RED frame) for the side the robot starts on. */
-    public static double[] start(boolean scoringSide) { return scoringSide ? START_SCORING : START_AUDIENCE; }
+    /**
+     * The start pose (RED frame) for a real side of the field. The NEAR start (START) is on the AUDIENCE wall for red. Blue is
+     * turned 180 degrees, so blue's is on the SCORING table wall.
+     */
+    public static double[] start(boolean blue, boolean scoringSide) { return blue == scoringSide ? START : START_FAR; }
 
     /** True if an alliance's near/far cell is physically the REAR one (away from the audience). */
     public static boolean isRear(boolean blue, boolean far) { return blue != far; }

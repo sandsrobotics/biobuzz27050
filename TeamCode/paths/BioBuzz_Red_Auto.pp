@@ -47,45 +47,27 @@
       "locked": false
     },
     {
-      "id": "red-turn-garden",
-      "kind": "atomic",
-      "name": "Turn left in place to heading 180 toward garden",
-      "endPoint": {
-        "x": 53,
-        "y": 14,
-        "name": "Turn at wall-clear point"
-      },
-      "controlPoints": [],
-      "heading": {
-        "type": "linear",
-        "startDeg": 90,
-        "endDeg": 180
-      },
-      "color": "#eab308",
-      "locked": false
-    },
-    {
       "id": "red-to-garden",
       "kind": "atomic",
-      "name": "To garden (curve after wall-clear and turn)",
+      "name": "To garden (turns while it curves)",
       "endPoint": {
-        "x": 27.7855,
-        "y": 12.4202,
+        "x": 27,
+        "y": 9.7125,
         "name": "Garden lineup"
       },
       "controlPoints": [
         {
-          "x": 54.8986,
-          "y": 28.923
+          "x": 51,
+          "y": 26
         },
         {
-          "x": 31.7302,
-          "y": 19.048
+          "x": 40,
+          "y": 10
         }
       ],
       "heading": {
         "type": "linear",
-        "startDeg": 180,
+        "startDeg": 90,
         "endDeg": 180
       },
       "color": "#ef4444",
@@ -96,9 +78,9 @@
       "kind": "atomic",
       "name": "Into garden (intake ON)",
       "endPoint": {
-        "x": 12,
-        "y": 14,
-        "name": "Garden pickup (12,14; clear of wall)"
+        "x": 10.2,
+        "y": 9.7125,
+        "name": "Garden pickup, sweeping along the audience wall"
       },
       "controlPoints": [],
       "heading": {
@@ -108,37 +90,66 @@
       },
       "color": "#f97316",
       "locked": false,
-      "waitAfterMs": 300,
-      "waitAfterName": "Garden dwell, intake ON (0.3 s)"
+      "waitAfterMs": 1000,
+      "waitAfterName": "Garden dwell, intake ON (1 s)"
     },
     {
       "id": "red-garden-to-far",
       "kind": "atomic",
       "name": "Garden to far spot (curve)",
       "endPoint": {
-        "x": 47.3,
-        "y": 118,
-        "name": "Far HIVE shot spot"
+        "x": 52,
+        "y": 116,
+        "name": "Far HIVE shot spot (turret aims 47 deg left)"
       },
       "controlPoints": [
         {
-          "x": 34,
-          "y": 30
+          "x": 39.7,
+          "y": 73.6
         },
         {
-          "x": 16,
-          "y": 100
+          "x": 14.4,
+          "y": 102.7
         }
       ],
       "heading": {
         "type": "linear",
         "startDeg": 180,
-        "endDeg": 285
+        "endDeg": 235
       },
       "color": "#f97316",
       "locked": false,
-      "waitAfterMs": 2500,
-      "waitAfterName": "SHOOT garden load at 1675 RPM (2.0 s feed), then lower flower arm (0.5 s)"
+      "waitAfterMs": 2000,
+      "waitAfterName": "SHOOT garden load at 1675 RPM (2.0 s feed)"
+    },
+    {
+      "id": "red-turn-to-flower",
+      "kind": "atomic",
+      "name": "Curve round to face rear flower, then lower the arm",
+      "endPoint": {
+        "x": 47.3,
+        "y": 113,
+        "name": "Flower lineup"
+      },
+      "controlPoints": [
+        {
+          "x": 36,
+          "y": 120
+        },
+        {
+          "x": 38,
+          "y": 110
+        }
+      ],
+      "heading": {
+        "type": "linear",
+        "startDeg": 235,
+        "endDeg": 90
+      },
+      "color": "#eab308",
+      "locked": false,
+      "waitAfterMs": 500,
+      "waitAfterName": "Lower flower arm (0.5 s)"
     },
     {
       "id": "red-into-flower",
@@ -146,19 +157,19 @@
       "name": "Into rear flower (intake ON; arm down)",
       "endPoint": {
         "x": 47.3,
-        "y": 128.5,
+        "y": 123.4375,
         "name": "Rear flower pickup"
       },
       "controlPoints": [],
       "heading": {
         "type": "linear",
-        "startDeg": 285,
+        "startDeg": 90,
         "endDeg": 90
       },
       "color": "#a855f7",
       "locked": false,
-      "waitAfterMs": 900,
-      "waitAfterName": "Flower dwell, intake ON (0.9 s)"
+      "waitAfterMs": 4000,
+      "waitAfterName": "Flower: sit still, intake ON (4 s)"
     },
     {
       "id": "red-raise-flower-arm",
@@ -166,7 +177,7 @@
       "name": "Raise rear flower arm in place",
       "endPoint": {
         "x": 47.3,
-        "y": 128.5,
+        "y": 123.4375,
         "name": "Raise flower arm"
       },
       "controlPoints": [],
@@ -185,15 +196,15 @@
       "kind": "atomic",
       "name": "Back to far spot",
       "endPoint": {
-        "x": 47.3,
-        "y": 118,
-        "name": "Far HIVE shot spot"
+        "x": 52,
+        "y": 116,
+        "name": "Second far shot (turret aims 83 deg right)"
       },
       "controlPoints": [],
       "heading": {
         "type": "linear",
         "startDeg": 90,
-        "endDeg": 280
+        "endDeg": 5
       },
       "color": "#a855f7",
       "locked": false,
@@ -205,15 +216,15 @@
       "kind": "atomic",
       "name": "HIVE settle before park (camera present only)",
       "endPoint": {
-        "x": 47.3,
-        "y": 118,
+        "x": 52,
+        "y": 116,
         "name": "Far spot; HIVE watch"
       },
       "controlPoints": [],
       "heading": {
         "type": "linear",
-        "startDeg": 280,
-        "endDeg": 280
+        "startDeg": 5,
+        "endDeg": 5
       },
       "color": "#eab308",
       "locked": false,
@@ -223,21 +234,21 @@
     {
       "id": "red-park",
       "kind": "atomic",
-      "name": "Park in the loading zone at (11.9421,105.527)",
+      "name": "Park in the loading zone at (13,105.527)",
       "endPoint": {
-        "x": 11.9421,
+        "x": 13,
         "y": 105.527,
         "name": "Loading zone park"
       },
       "controlPoints": [
         {
-          "x": 30,
-          "y": 112
+          "x": 13,
+          "y": 121
         }
       ],
       "heading": {
         "type": "linear",
-        "startDeg": 280,
+        "startDeg": 5,
         "endDeg": 90
       },
       "color": "#22c55e",
@@ -256,10 +267,6 @@
     },
     {
       "kind": "path",
-      "lineId": "red-turn-garden"
-    },
-    {
-      "kind": "path",
       "lineId": "red-to-garden"
     },
     {
@@ -269,6 +276,10 @@
     {
       "kind": "path",
       "lineId": "red-garden-to-far"
+    },
+    {
+      "kind": "path",
+      "lineId": "red-turn-to-flower"
     },
     {
       "kind": "path",
@@ -294,10 +305,10 @@
   "activePaths": [
     "red-preload-shot",
     "red-clear-wall",
-    "red-turn-garden",
     "red-to-garden",
     "red-into-garden",
     "red-garden-to-far",
+    "red-turn-to-flower",
     "red-into-flower",
     "red-raise-flower-arm",
     "red-flower-to-far",
@@ -310,8 +321,8 @@
     "yVelocity": 40,
     "aVelocity": 3.141592653589793,
     "kFriction": 0.1,
-    "rWidth": 18,
-    "rHeight": 18,
+    "rWidth": 17.625,
+    "rHeight": 17.625,
     "safetyMargin": 1,
     "maxVelocity": 45,
     "maxAcceleration": 30,

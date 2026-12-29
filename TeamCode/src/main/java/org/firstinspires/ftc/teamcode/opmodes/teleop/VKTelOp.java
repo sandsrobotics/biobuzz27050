@@ -5,9 +5,6 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-import org.firstinspires.ftc.teamcode.opmodes.auto.ManualPathDrive;
-import org.firstinspires.ftc.teamcode.opmodes.auto.MatchRoute.Move;
-import org.firstinspires.ftc.teamcode.opmodes.auto.MatchRoute;
 import org.firstinspires.ftc.teamcode.opmodes.auto.MovePaths;
 import org.firstinspires.ftc.teamcode.config.FieldConfig;
 import org.firstinspires.ftc.teamcode.config.AutoConfig;
@@ -20,6 +17,7 @@ import org.firstinspires.ftc.teamcode.robot.Robot;
 import org.firstinspires.ftc.teamcode.config.TurretConfig;
 import org.firstinspires.ftc.teamcode.subsystems.Turret;
 import org.firstinspires.ftc.teamcode.subsystems.TurretAim;
+import org.firstinspires.ftc.teamcode.subsystems.vision.HiveState;
 import org.firstinspires.ftc.teamcode.subsystems.vision.HiveWebcam;
 
 /**
@@ -41,17 +39,20 @@ import org.firstinspires.ftc.teamcode.subsystems.vision.HiveWebcam;
  *   X ................. turret auto aim on / off (starts ON). OFF: shooting no longer waits for the aim.
  *                       Turning it back ON re-finds the hive: if the aim drifts, tap X twice.
  *   LEFT TRIGGER + RIGHT STICK X .. auto aim OFF: turn the turret by hand (the chassis does not turn)
- *   Y ................. other hive cell is up (as before): the turret switches cells. Each cell keeps
+ *   (The webcam switches cells by itself when it clearly sees which one is up, never during a burst.)
+ *   Y ................. other hive cell is up, by hand (the camera then keeps quiet for 5 s): the turret switches cells. Each cell keeps
  *                       its own camera-learned spot, so switching back and forth stays accurate.
- *   A ................. drive to the shooting spot IN FRONT OF THE CELL THAT IS UP (Y flips the cell; keeps the
- *                       robot's heading: the turret aims)
- *   D-PAD DOWN ........ drive to park
- *   BACK .............. tap = drive to the start spot; HOLD 1 s = reset the pose to the start spot
+ *   HOLD to drive there, LET GO to stop at once and drive by hand (the sticks do nothing while you hold):
+ *     A ............... shooting spot in front of the cell that is UP (keeps the robot's heading: the turret aims)
+ *     LEFT BUMPER ..... straight in front of the cell that is UP, facing it, round the hive if needed. Right trigger shoots, even while holding
+ *                       If the hive tips while you hold A or LEFT BUMPER, the robot goes on to the other cell.
+ *     LEFT TRIGGER .... park (only while auto aim is ON; with it OFF the left trigger turns the turret)
+ *   BACK .............. HOLD 1 s = reset the pose to the chosen side's start spot
+ *   They do NOT see other robots: if one is in the way the robot stops pushing, rumbles long and shows BLOCKED.
+ *   Let go, drive around it, and hold the button again.
  *   IN INIT: D-pad left/right = RED/BLUE, D-pad down/up = AUDIENCE/SCORING side start. The pose starts at
  *                       that side's FieldConfig start spot (unless a fresh pose came over from the auto and
- *                       you don't press a side). Back uses the chosen side's start spot too.
- *   Driving: a short stick touch right after A / D-pad down / Back does not cancel the drive (0.5 s);
- *   after that, pushing a stick takes over.
+ *                       you don't press a side).
  *
  * START WITH THE TURRET POINTING STRAIGHT AHEAD. The turret only moves after PLAY.
  * If the turret servos are not in the configuration, this works exactly like MatchTeleOp (chassis aiming).
@@ -63,11 +64,9 @@ public final class VKTelOp extends OpMode {
     private static final boolean SHOW_LOOP_TIMING = true;
     /** Draws the robot + hive cells on the Panels field view (part of the telemetry time). Off to save loop time. */
     private static final boolean SHOW_PANELS_FIELD = true;
-    private static final double AUTO_DRIVE_TIMEOUT_S = 8.0;
     private static final long AUTO_POSE_MAX_AGE_MS = 10 * 60 * 1000;
     private static final double SECONDS_OF_INTAKE_FOR_4_BALLS = 2.5;   // GUESS: there is no ball sensor
-    private static final double AUTO_DRIVE_GRACE_S = 0.5;   // sticks can't cancel an auto drive this soon (thumb leaving the stick)
-    private static final double BACK_HOLD_S = 1.0;          // hold Back this long = reset pose instead of driving
+    private static final double BACK_HOLD_S = 1.0;          // hold Back this long = reset pose
     /** After the tap: blocker opens, then the feed starts this much later (blocker fully open, flywheels settled). */
     private static final double FIRE_DELAY_S = 1.0;
     /** The blocker shuts (and the burst ends) this long after the tap opened it. */
@@ -75,14 +74,14 @@ public final class VKTelOp extends OpMode {
 
     private Robot robot;
     private Controls controls;
-    private ManualPathDrive pathDrive;           // A / D-pad down / Back: same waypoint driver as the match auto
+    private HeldDrives held;                     // hold A / left bumper / left trigger to drive somewhere
     private boolean blue;
     /** Start side: false = AUDIENCE wall, true = SCORING (rear) wall. Static: remembered between runs. */
     private static boolean scoringSide;
-    private boolean farUp;                       // which of our two cells we think is up
+    private HiveState hive;                      // which of our two cells is up
     private boolean flowerArmDown;
     private boolean intakeOn = true;            // intake runs from PLAY; right bumper toggles it
-    private boolean autoDriving, poseCarriedOver, wasReady;
+    private boolean poseCarriedOver, wasReady;
     private boolean backWasHeld, backResetDone;
     private boolean bursting, burstFeeding;      // one tap = one burst: spin up, aim, open the gates, feed
     private boolean feedPaused;                  // flywheels recovering after a ball: hold the next one
@@ -92,7 +91,6 @@ public final class VKTelOp extends OpMode {
 
     private final ElapsedTime loopTimer = new ElapsedTime();
     private final ElapsedTime telemetryTimer = new ElapsedTime();
-    private final ElapsedTime autoDriveTimer = new ElapsedTime();
     private final ElapsedTime burstClock = new ElapsedTime();
     private final ElapsedTime backTimer = new ElapsedTime();
 
@@ -118,25 +116,28 @@ public final class VKTelOp extends OpMode {
         telemetry.setMsTransmissionInterval(250);
         controls = new Controls(gamepad1);   // right trigger shoots, right bumper = intake
         poseCarriedOver = MatchState.fresh(AUTO_POSE_MAX_AGE_MS);
-        if (poseCarriedOver) { blue = MatchState.blue; farUp = MatchState.farCellUp; }
+        if (poseCarriedOver) { blue = MatchState.blue; }
         MatchState.clear(); // consume only a pose saved by the preceding AUTO
         buildRobot();
         turret = new Turret(hardwareMap);
     }
 
     private void buildRobot() {
+        // Same speed caps as the auto (see AutoConfig). Stick driving is not affected.
         // false = color sorter off: color1/color2 are not responding. Remove it to sort again.
-        robot = new Robot(hardwareMap, blue, Constants.create(hardwareMap), false);
+        robot = new Robot(hardwareMap, blue, Constants.createWithCaps(hardwareMap,
+                AutoConfig.MAX_VELOCITY, AutoConfig.MAX_DECELERATION), false);
         if (poseCarriedOver && MatchState.blue == blue) {
             robot.follower.setPose(new Pose(MatchState.x, MatchState.y, MatchState.headingRadians));
         } else {
             robot.follower.setPose(startPose());
         }
         robot.follower.update();
-        pathDrive = new ManualPathDrive(robot.follower, blue);
+        held = new HeldDrives(robot.follower, blue, controls);
         robot.timeWith(timer);
         if (webcam != null) webcam.close();
         webcam = new HiveWebcam(hardwareMap, !blue);
+        hive = new HiveState(blue, poseCarriedOver && MatchState.farCellUp);
         seedBothCells();
     }
 
@@ -170,6 +171,7 @@ public final class VKTelOp extends OpMode {
             telemetry.addData("Pose now", "x=%.1f y=%.1f heading=%.0f", now.x(), now.y(), Math.toDegrees(now.heading()));
             telemetry.addData("Pinpoint", robot.pinpoint.summary());
             webcam.update(webcamCell());     // keeps "Hive tags seen" live
+            hive.learnTilt(webcam, new double[] {now.x(), now.y()});
             telemetry.addData("Turret", turret.present() ? "found - point it STRAIGHT AHEAD (it moves at PLAY)"
                     : "NOT FOUND (" + TurretConfig.RIGHT_SERVO + " / " + TurretConfig.LEFT_SERVO + "): turn the robot to aim");
             telemetry.addData("Hive webcam", webcam.status() + ", tags seen: " + webcam.tagsSeen());
@@ -193,11 +195,11 @@ public final class VKTelOp extends OpMode {
         loopTimer.reset();
 
         readOneShotButtons();
-        robot.aimAt(farUp);
+        robot.aimAt(hive.farUp());
         timer.mark(T_INPUT);
         aimTurret(dt);
         timer.mark(T_TURRET);
-        handleAutomaticDrives();
+        handleHeldDrives();
         drive();
         timer.mark(T_DRIVE);
         runShooter(dt);
@@ -207,13 +209,11 @@ public final class VKTelOp extends OpMode {
     }
 
     // =================================================== TURRET ===================================================
-    /** The webcam's name for the cell we aim at: the rear cell is the SCOREBOARD one. */
-    private HiveWebcam.Cell webcamCell() {
-        return FieldConfig.isRear(blue, farUp) ? HiveWebcam.Cell.SCOREBOARD : HiveWebcam.Cell.AUDIENCE;
-    }
+    /** The webcam's name for the cell we aim at. */
+    private HiveWebcam.Cell webcamCell() { return hive.cell(hive.farUp()); }
 
     /** The aim for the cell we're shooting at. */
-    private TurretAim aim() { return farUp ? aimFar : aimNear; }
+    private TurretAim aim() { return hive.farUp() ? aimFar : aimNear; }
 
     /** Start both cells from their spots on the field map; the camera replaces each once it sees its tags. */
     private void seedBothCells() {
@@ -223,10 +223,11 @@ public final class VKTelOp extends OpMode {
     }
 
     /**
-     * Y switched cells. If the camera has never seen the new cell, start it from the field map moved by the
+     * The other cell is up now (camera or Y). If the camera has never seen the new cell, start it from the field map moved by the
      * correction the camera found for the old cell (odometry drift is the same for both), not the raw map.
      */
     private void onCellSwitched() {
+        boolean farUp = hive.farUp();
         TurretAim to = aim(), from = farUp ? aimNear : aimFar;
         if (to.cameraConfirmed() || !from.cameraConfirmed()) return;
         double[] mapFrom = FieldConfig.cell(blue, !farUp), mapTo = FieldConfig.cell(blue, farUp);
@@ -241,6 +242,7 @@ public final class VKTelOp extends OpMode {
         }
 
         // Both cells follow the pose; only the cell we're aiming at gets the camera's frames.
+        boolean farUp = hive.farUp();
         Pose p = robot.follower.pose();
         double heading = Math.toDegrees(p.heading());
         HiveWebcam.Target frame = webcam.update(webcamCell());
@@ -265,6 +267,8 @@ public final class VKTelOp extends OpMode {
             // single noisy frame too held the shot back.)
             robot.useTurretAim(aim.hasCell() && turretOffDeg() < TurretConfig.SHOOT_TOLERANCE_DEG);
         }
+        // Not during a burst: the balls in the air belong to the old cell. Takes effect next loop.
+        if (!bursting && hive.update(robot.nowMs(), hive.look(webcam, robot.camera))) { onCellSwitched(); controls.rumble(200); }
     }
 
     /** How far the turret still is from pointing at the cell's spot, degrees. */
@@ -283,44 +287,24 @@ public final class VKTelOp extends OpMode {
     }
 
     private void readOneShotButtons() {
-        if (controls.otherHiveUp()) { farUp = !farUp; onCellSwitched(); }
+        if (controls.otherHiveUp()) { hive.driverFlip(robot.nowMs()); onCellSwitched(); }
         if (controls.flowerArmToggle()) flowerArmDown = !flowerArmDown;
         if (controls.intakeToggle()) intakeOn = !intakeOn;
         robot.flowerArm.setDown(flowerArmDown);
     }
 
-    /**
-     * A = go to the shooting spot, D-pad down = park, Back tap = go to the start spot, Back held 1 s = reset
-     * the pose there. Pushing a stick cancels an automatic drive (after the first AUTO_DRIVE_GRACE_S).
-     */
-    private void handleAutomaticDrives() {
-        boolean wantShootSpot = controls.goToShootingSpot();    // read every loop so the button memory stays right
-        boolean wantPark = controls.park();
-        boolean wantStart = backTapped();
-        if (autoDriving) {
-            boolean steering = autoDriveTimer.seconds() > AUTO_DRIVE_GRACE_S
-                    && Controls.isSteering(controls.forward(), controls.strafe(), chassisTurn());
-            String end = steering ? "auto drive cancelled (stick pushed)"
-                    : pathDrive.updateMove() ? "arrived"
-                    : autoDriveTimer.seconds() > AUTO_DRIVE_TIMEOUT_S ? "auto drive gave up after " + AUTO_DRIVE_TIMEOUT_S + " s"
-                    : null;
-            if (end == null) return;
-            pathDrive.stop();
-            autoDriving = false;
-            status = end;
-        }
-        if (wantShootSpot) startAutoDrive(Move.line("to shooting spot", redFrame(), shootingSpot(), 1.0), "to the shooting spot");
-        else if (wantPark) startAutoDrive(MatchRoute.park(redFrame()), "parking");
-        else if (wantStart) startAutoDrive(Move.line("to start spot", redFrame(), startRed(), 1.0), "to the start spot");
+    /** HOLD a button to drive to its spot (HeldDrives); the moment it is released the driver has the robot back. */
+    private void handleHeldDrives() {
+        resetPoseWhenBackHeld();
+        held.update(controls.holdShootingSpot(), controls.holdFrontSpot(), controls.holdPark() && !rightStickTurnsTurret(),
+                hive.farUp(), bursting, turret.present());
     }
 
-    /** Back: true once when released before BACK_HOLD_S. Held that long instead resets the pose (once per hold). */
-    private boolean backTapped() {
-        boolean held = controls.backHeld();
-        if (held && !backWasHeld) { backTimer.reset(); backResetDone = false; }
-        boolean tapped = !held && backWasHeld && backTimer.seconds() < BACK_HOLD_S;
-        if (held && !backResetDone && backTimer.seconds() >= BACK_HOLD_S) {
-            if (autoDriving) { pathDrive.stop(); autoDriving = false; }
+    /** Back held BACK_HOLD_S resets the pose to the start spot, once per hold. Not while driving to a spot. */
+    private void resetPoseWhenBackHeld() {
+        boolean backNow = controls.backHeld() && !held.active();
+        if (backNow && !backWasHeld) { backTimer.reset(); backResetDone = false; }
+        if (backNow && !backResetDone && backTimer.seconds() >= BACK_HOLD_S) {
             robot.follower.setPose(startPose());
             backResetDone = true;
             controls.rumble(300);
@@ -328,35 +312,11 @@ public final class VKTelOp extends OpMode {
             status = String.format("pose reset to the %s start spot (%.0f, %.0f, %.0f)", scoringSide ? "scoring" : "audience",
                     FieldConfig.rotX(blue, s[0]), FieldConfig.rotY(blue, s[1]), FieldConfig.rotHeading(blue, s[2]));
         }
-        backWasHeld = held;
-        return tapped;
-    }
-
-    private void startAutoDrive(Move move, String label) {
-        pathDrive.begin(move);
-        autoDriving = true;
-        status = label;
-        autoDriveTimer.reset();
-    }
-
-    /**
-     * The TeleOp shooting spot (red frame): MID_SPOT's distance from the HIVE, but straight in front of the cell
-     * that is up (Y flips it). Keeps our current heading: the turret does the aiming.
-     */
-    private double[] shootingSpot() {
-        double[] spot = FieldConfig.MID_SPOT.clone();
-        spot[1] = FieldConfig.cell(false, farUp)[1];    // red frame: line up with the up cell
-        if (turret.present()) {
-            spot[2] = redFrame()[2];
-        } else {                                        // no turret: the chassis must face the cell
-            double[] cell = FieldConfig.cell(false, farUp); // route and spot are in the red coordinate frame
-            spot[2] = Math.toDegrees(Math.atan2(cell[1] - spot[1], cell[0] - spot[0]));
-        }
-        return spot;
+        backWasHeld = backNow;
     }
 
     private void drive() {
-        if (autoDriving) return;
+        if (held.active()) return;
         robot.follower.manual(controls.forward(), controls.strafe(), chassisTurn());
     }
 
@@ -417,17 +377,10 @@ public final class VKTelOp extends OpMode {
 
     // =================================================== helpers ===================================================
     /** The chosen side's start spot, RED frame. */
-    private static double[] startRed() { return FieldConfig.start(scoringSide); }
+    private double[] startRed() { return FieldConfig.start(blue, scoringSide); }
 
     /** The chosen side's start spot on the real field (rotated for blue). */
     private Pose startPose() { return MovePaths.pose(blue, startRed()); }
-
-    /** Our pose in the RED frame (the route is written once, in red coordinates). */
-    private double[] redFrame() {
-        Pose p = robot.follower.pose();
-        return new double[] {FieldConfig.rotX(blue, p.x()), FieldConfig.rotY(blue, p.y()),
-                FieldConfig.rotHeading(blue, Math.toDegrees(p.heading()))};
-    }
 
     /** Only what the driver needs during a match, a few times a second (each line costs loop time). */
     private void report() {
@@ -436,11 +389,12 @@ public final class VKTelOp extends OpMode {
         robot.faults.show(telemetry);
         if (tooManyBalls) telemetry.addLine("!! maybe holding MORE THAN 4 BALLS (rule G407): shoot or reverse");
         telemetry.addData("READY", ready ? "YES" : robot.tooCloseToShoot() ? "NO - TOO CLOSE, back up" : "no");
-        telemetry.addData("Doing", status);
+        telemetry.addData("Doing", held.active() && !bursting ? held.status() : status);
         telemetry.addData("Shot", "%.0f in, %.0f RPM (now %.0f / %.0f)",
                 robot.shotDistance(), robot.targetRpm(), robot.launcher.rpm1(), robot.launcher.rpm2());
+        telemetry.addData("Hive", hive.summary());
         if (turret.present()) {
-            telemetry.addData("Turret", "%s cell, %s", farUp ? "FAR" : "NEAR",
+            telemetry.addData("Turret", "%s cell, %s", hive.farUp() ? "FAR" : "NEAR",
                     !turretAimOn ? "MANUAL (X = auto aim)"
                     : !aim().cameraConfirmed() ? "from field map"
                     : aim().seenWithin(CAMERA_RECENT_S) ? "LOCKED" : "holding (odometry)");
@@ -448,7 +402,7 @@ public final class VKTelOp extends OpMode {
             telemetry.addData("Aim error", "%.1f deg (no turret: face the cell)", robot.aimErrorDegrees());
         }
         if (SHOW_LOOP_TIMING) timer.show(telemetry);
-        if (SHOW_PANELS_FIELD) PanelsRobotView.publishMatch(blue ? "Blue" : "Red", robot.follower.pose(), farUp);
+        if (SHOW_PANELS_FIELD) PanelsRobotView.publishMatch(blue ? "Blue" : "Red", robot.follower.pose(), hive.farUp());
     }
 
     @Override
