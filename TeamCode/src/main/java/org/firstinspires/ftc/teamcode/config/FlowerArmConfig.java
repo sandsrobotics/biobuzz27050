@@ -4,11 +4,11 @@ package org.firstinspires.ftc.teamcode.config;
 public final class FlowerArmConfig {
     private FlowerArmConfig() { }
 
-    public static final String SERVO_4B = "servo4B";
+    public static final String SERVO_3B = "servo3B";
     public static final String SERVO_5B = "servo5B";
-    public static final double SERVO_4B_DOWN = 0.081;
-    public static final double SERVO_5B_DOWN = 0.699;
-    public static final double SERVO_4B_UP = 0.591;
-    public static final double SERVO_5B_UP = 0.185;
+    public static final double SERVO_3B_DOWN = 0.313;
+    public static final double SERVO_5B_DOWN = 0.683;
+    public static final double SERVO_3B_UP = 0.817;
+    public static final double SERVO_5B_UP = 0.179;
     public static final double MOVE_SECONDS = 0.5;
 }

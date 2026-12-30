@@ -199,16 +199,16 @@ public final class TestSuite extends OpMode {
         private FlowerArm arm;
         private boolean down, prevA;
         String name() { return "Flower pickup arm"; }
-        String about() { return "A toggles UP/DOWN together; starts and exits UP. Check servo4B and servo5B move together to the flower pickup positions."; }
+        String about() { return "A toggles UP/DOWN together; starts and exits UP. Check servo3B and servo5B move together to the flower pickup positions."; }
         void start() { arm = new FlowerArm(hardwareMap); down = false; }
         void loop(Gamepad p, double now) {
             if (p.a && !prevA) down = !down;
             prevA = p.a;
             arm.setDown(down);
             telemetry.addData("Flower arm", arm.position());
-            telemetry.addData("Servos", "%s / %s", FlowerArmConfig.SERVO_4B, FlowerArmConfig.SERVO_5B);
-            telemetry.addData("UP positions", "%.3f / %.3f", FlowerArmConfig.SERVO_4B_UP, FlowerArmConfig.SERVO_5B_UP);
-            telemetry.addData("DOWN positions", "%.3f / %.3f", FlowerArmConfig.SERVO_4B_DOWN, FlowerArmConfig.SERVO_5B_DOWN);
+            telemetry.addData("Servos", "%s / %s", FlowerArmConfig.SERVO_3B, FlowerArmConfig.SERVO_5B);
+            telemetry.addData("UP positions", "%.3f / %.3f", FlowerArmConfig.SERVO_3B_UP, FlowerArmConfig.SERVO_5B_UP);
+            telemetry.addData("DOWN positions", "%.3f / %.3f", FlowerArmConfig.SERVO_3B_DOWN, FlowerArmConfig.SERVO_5B_DOWN);
         }
         void stop() { if (arm != null) arm.setDown(false); }
     }

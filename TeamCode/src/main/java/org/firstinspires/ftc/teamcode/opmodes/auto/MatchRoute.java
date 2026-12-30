@@ -86,6 +86,8 @@ public final class MatchRoute {
                     Step.dwell("lower flower arm", FlowerArmConfig.MOVE_SECONDS, 0, true),
                     Step.drive("into " + name, path(Move.line("into " + name, lineup, in, 1.0)), AutoConfig.INTAKE_POWER, true),
                     Step.dwell(name, flowerSeconds, AutoConfig.INTAKE_POWER, true),
+                    // Back clear of the wall while the arm still holds the flower, then stow it.
+                    Step.drive("back away from " + name, path(Move.line("back away from " + name, in, lineup, 1.0)), AutoConfig.INTAKE_POWER, true),
                     raiseArm());
         }
         return Arrays.asList(

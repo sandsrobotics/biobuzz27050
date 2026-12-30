@@ -32,7 +32,7 @@ public final class ShotConfig {
     public static final double RPM_STEP = 1.0;
 
     /** Each flywheel counts as ready when it is within this many RPM of the target. */
-    public static final double READY_TOLERANCE_RPM = 120.0;
+    public static final double READY_TOLERANCE_RPM = 200.0;
     /** ...and must stay there this long (seconds) so a passing wobble do
      * es not trigger a feed. */
     public static final double READY_HOLD_SECONDS = 0.05;

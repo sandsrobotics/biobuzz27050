@@ -27,7 +27,7 @@ public final class FieldConfig {
     /** How far the flower arm sticks out past the FRONT (intake side) when it is down. Measured 6-8 in: keep the longest. */
     public static final double FLOWER_ARM_REACH_IN = 8.0;
     /** Gap left between the lowered arm's tip and the field wall at a FLOWER. */
-    public static final double ARM_WALL_GAP_IN = 1.25;
+    public static final double ARM_WALL_GAP_IN = -2.5;
     /** Robot centre to the wall when picking up from a FLOWER with the arm down. */
     public static final double FLOWER_STOP_IN = ROBOT_HALF_IN + FLOWER_ARM_REACH_IN + ARM_WALL_GAP_IN;
     /** Extra clearance the collision test demands from walls and obstacles. */
@@ -61,35 +61,34 @@ public final class FieldConfig {
     public static final double[] LOADING_ZONE = {0, 94.5, 11, 117.5};
 
     // ---- poses {x, y, heading degrees} (RED) ----------------------------------------------
-    public static final double[] START = {53, 9, 90};              // NEAR start: back to the wall by our GARDEN, facing the near cell
+    public static final double[] START = {58, 8, 90};              // NEAR start (auto + TeleOp): back to the wall by our GARDEN, facing the near cell
     /**
      * The other start: back against the wall behind the FAR cell, facing it, right side just left of the centre seam (C/D).
      * MANUAL G304: anywhere touching the wall, fully on our side, not touching a FLOWER, not in the LOADING ZONE.
      */
-    public static final double[] START_FAR = {CENTER - ROBOT_HALF_IN - 0.5, FIELD_IN - ROBOT_HALF_IN, 270};
-    /** Move straight forward from the wall before turning toward the garden. */
+    public static final double[] START_FAR = {58, 133.5, 270};    /** Move straight forward from the wall before turning toward the garden. */
     public static final double[] START_CLEAR = {START[0], 14, START[2]};
     /**
      * GARDEN: the balls lie along the AUDIENCE wall (x 1 to 10, about 1.5 in off the wall). The robot finishes turning
      * before GARDEN_LINEUP, then sweeps along that wall facing the red wall, intake on. Hugging the wall is what makes the
      * intake reach the balls: raise y only if the robot scrapes it.
      */
-    public static final double GARDEN_SWEEP_Y = ROBOT_HALF_IN + 0.9;     // side of the robot 0.9 in off the wall
+    public static final double GARDEN_SWEEP_Y = ROBOT_HALF_IN - 0.9;
     public static final double[] GARDEN_LINEUP = {27, GARDEN_SWEEP_Y, 180};
-    public static final double[] GARDEN_IN = {10.2, GARDEN_SWEEP_Y, 180};   // front 1.4 in off the red wall
-    /** Far shots: close to straight in front of the rear cell (12 deg off its centre line, 29 in away). */
-    public static final double[] FAR_SPOT = {52, 116, 235.0};   // the turret aims ~47 deg LEFT from here
+    public static final double[] GARDEN_IN = {8.1, GARDEN_SWEEP_Y, 180};    // front 0.8 in off the red wall. Lower x = deeper
+    /** Far shot spot: tuned to about 1690 RPM from the rear cell. */
+    public static final double[] FAR_SPOT = {38.6, 126.1, 291.0};
     /** Facing the rear FLOWER: the arm is lowered here, then the robot drives straight in. */
     public static final double[] FLOWER_LINEUP = {REAR_FLOWER_X, 113, 90};
     public static final double[] FLOWER_IN = {REAR_FLOWER_X, FIELD_IN - FLOWER_STOP_IN, 90};   // arm over the FLOWER, just off the wall
-    /** Second far shot: same spot, but the body only turns part way back; the turret aims ~83 deg RIGHT from here. */
-    public static final double[] FAR_RETURN = {52, 116, 5.0};
+    /** Second far shot: same spot, but the body only turns part way back; the turret aims from here. */
+    public static final double[] FAR_RETURN = {38.6, 126.1, 5.0};
     /** Near shots: diagonal to the cell, clear of a partner on the NEAR start. The turret aims ~40 deg RIGHT from here. */
     public static final double[] NEAR_SPOT = {34, 26, 90};
     /** The open lane between the HIVE and the red wall: the way round to the other end of the field. */
     public static final double LANE_X = 24, LANE_Y = 72;
-    /** VKTelOp left bumper: straight in front of the near / far cell, just off the wall. */
-    public static final double[] FRONT_NEAR = {53, 12, 90}, FRONT_FAR = {60, 127.5, 270};
+    /** TeleOp left bumper: near cell up = the START spot (our main shooting spot); far cell up = in front of the far cell. */
+    public static final double[] FRONT_NEAR = START, FRONT_FAR = {60, 127.5, 270};
     public static final double[] SIDE_LINEUP = {24, 47.3, 180};
     public static final double[] SIDE_IN = {FLOWER_STOP_IN, 47.3, 180};   // arm over the FLOWER, just off the wall
     /** CENTRE-WEST spot used by TeleOp button A; its heading is set for the chosen cell in MatchTeleOp. */

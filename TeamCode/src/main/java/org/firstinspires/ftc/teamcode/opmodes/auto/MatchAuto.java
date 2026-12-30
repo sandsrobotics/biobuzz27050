@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.config.AutoConfig;
 import org.firstinspires.ftc.teamcode.config.FieldConfig;
+import org.firstinspires.ftc.teamcode.config.GateConfig;
 import org.firstinspires.ftc.teamcode.config.ShotConfig;
 import org.firstinspires.ftc.teamcode.opmodes.auto.MatchRoute.Pickup;
 import org.firstinspires.ftc.teamcode.opmodes.auto.MatchRoute.Step;
@@ -32,11 +33,12 @@ import java.util.List;
  *   neither -> park
  *
  * So a missed tip, a partner's tip, a blocked path or a slow drive changes the plan instead of breaking it.
- *  - NEAR start (our GARDEN's wall: AutoRedAud, AutoBlueFar): shoots the preloads at once.
+ *  - NEAR start (our GARDEN's wall: AutoRedAud, AutoBlueFar): shoots the preloads at once. NO AprilTags: the cell is
+ *    counted and the turret aims from the field map. A shot is never skipped for not being "ready" (FORCE_SHOT_SECONDS).
  *  - FAR start (the other wall: AutoRedFar, AutoBlueAud): watches for the partner to tip the HIVE. Tipped = shoot the cell in
  *    front of it and carry on as above. Not tipped in time = drive round, shoot the near cell, park. A late tip on the way
  *    there still counts: it turns back and carries on.
- *  - The gates open ONLY with the flywheels at speed and the turret on the cell. After SHOT_WAIT_SECONDS the shot is
+ *  - FAR start: the gates open ONLY with the flywheels at speed and the turret on the cell. After SHOT_WAIT_SECONDS the shot is
  *    skipped; the robot is then still holding 4 balls (the limit), so it parks instead of collecting more.
  * PLACE THE ROBOT WITH THE TURRET POINTING STRAIGHT AHEAD. In INIT, gamepad X = DRIVE ONLY (no shooting, intake or arm).
  */
@@ -45,7 +47,6 @@ public abstract class MatchAuto extends OpMode {
     private static final double SHOT_SECONDS = AutoConfig.FEED_SECONDS + 0.7;
     /** A pickup drive that ends further than this from its target didn't get there: somebody is in the way. */
     private static final double PICKUP_MISSED_IN = 6.0, PARK_MISSED_IN = 4.0;
-    private static final double OPENING_SHOT_SECONDS = 1.5;
     private static final int MAX_REPLANS = 4;
     private static final double FACE_CELL_ABOVE_DEG = 1.0;
 
@@ -72,6 +73,9 @@ public abstract class MatchAuto extends OpMode {
     private int shots, tips, replans;
     private double intake, transferRpm;
     private boolean gateWanted;                  // set by shoot() every loop it runs; anything else = gates closed
+    private boolean forced, feedPaused;          // NEAR start: shooting without "ready" / waiting for the flywheels
+    private double fedSeconds, lastFeedMs, pausedAtMs;
+    private String forcedWhy;                    // why the last forced shot wasn't "ready" (shown on the Driver Station)
     private double faceHeading = Double.NaN;     // red-frame heading the chassis must turn to for this shot; NaN = the turret reaches
     private String doing = "waiting for START";
 
@@ -89,6 +93,7 @@ public abstract class MatchAuto extends OpMode {
                 AutoConfig.MAX_VELOCITY, AutoConfig.MAX_DECELERATION), false);
         pathDrive = new PathDrive(robot.follower, blue);
         turret = new CellTurret(hardwareMap, blue);
+        turret.useCamera = farStart;             // NEAR start: no AprilTags
         hive = new HiveState(blue, false);       // the near cell is up before every match (manual 10.3.1)
         robot.follower.setPose(MovePaths.pose(blue, startSpot));
         robot.follower.update();
@@ -132,8 +137,8 @@ public abstract class MatchAuto extends OpMode {
         robot.follower.setPose(MovePaths.pose(blue, startSpot));
         robot.follower.update();                 // sync the localizer pose before the first follower path
         // The nearest balls first. The FAR start leaves the GARDEN to a partner on the NEAR start.
-        pickups.addAll(farStart ? Arrays.asList(Pickup.REAR_FLOWER, Pickup.SIDE_FLOWER)
-                : Arrays.asList(Pickup.GARDEN, Pickup.REAR_FLOWER, Pickup.SIDE_FLOWER));
+        pickups.addAll(farStart ? Arrays.asList(Pickup.REAR_FLOWER)
+                : Arrays.asList(Pickup.GARDEN, Pickup.REAR_FLOWER));
         clock.reset();
     }
 
@@ -145,9 +150,8 @@ public abstract class MatchAuto extends OpMode {
         transferRpm = 0;
         intake = 0;
         if (started) {
-            // The near cell is up at START by the rules: no camera can talk us out of the first shot.
-            boolean openingShot = placedFacingCell() && clock.seconds() < OPENING_SHOT_SECONDS;
-            if (!openingShot && hive.update(robot.nowMs(), seeUpCell())) tips++;
+            // Only the FAR start needs the AprilTags (to see the partner's tip). The NEAR start counts its own balls.
+            if (farStart && hive.update(robot.nowMs(), seeUpCell())) tips++;
             if (!feeding) aimFar = hive.farUp();
             aimTurret();
         }
@@ -168,8 +172,8 @@ public abstract class MatchAuto extends OpMode {
             }
         }
         robot.aimAt(aimFar);
-        robot.shootGate(gateWanted, false);
-        robot.drive(started && !finished && !driveOnly, driveOnly ? 0 : intake, transferRpm);   // flywheels spin from START until parked
+        robot.shootGate(gateWanted, forced);
+        robot.drive(started && !driveOnly, driveOnly ? 0 : intake, transferRpm);
         report();
     }
 
@@ -194,7 +198,7 @@ public abstract class MatchAuto extends OpMode {
             double wait = AutoConfig.WAIT_FOR_PARTNER_TIP_SECONDS - clock.seconds();
             if (farStart && shots == 0 && !far && wait > 0) { steps.add(Step.waitForTip(wait)); return; }
             if (shots == 0) noTip = farStart && !far;
-            boolean here = canShootFrom(at, far);
+            boolean here = placedFacingCell() || canShootFrom(at, far);   // preload: from the start spot
             List<MatchRoute.Move> path = MatchRoute.toShot(at, far);
             double[] spot = here ? at : path.get(path.size() - 1).to;
             if ((here ? 0 : MatchRoute.seconds(path)) + SHOT_SECONDS + parkSeconds(spot) <= left) {
@@ -261,29 +265,61 @@ public abstract class MatchAuto extends OpMode {
     }
 
     private boolean shoot(boolean first) {
-        if (first) { feeding = false; faceHeading = Double.NaN; }
+        if (first) { feeding = false; forced = false; faceHeading = Double.NaN; }
         if (driveOnly) { shotDone(); return true; }
         if (!feeding) {
             helpTurretReach();
             gateWanted = true;                   // the gates open once the flywheels are at speed; the intake feeds only after that
-            if (robot.readyToFeed() && stepClock.seconds() >= AutoConfig.CHASSIS_AIM_SETTLE_SECONDS) {
+            double waited = stepClock.seconds();
+            if (!forced && waited >= AutoConfig.FORCE_SHOT_SECONDS) {
+                forced = true;
+                forcedWhy = robot.notReadyReason();
+            }
+            boolean ready = robot.readyToFeed() && waited >= AutoConfig.CHASSIS_AIM_SETTLE_SECONDS;
+            boolean overdue = forced && waited >= AutoConfig.FORCE_SHOT_SECONDS + GateConfig.OPEN_SECONDS;
+            boolean tooLate = clock.seconds() >= AutoConfig.LAST_SHOT_START_SECONDS;
+            if (ready || overdue) {
                 feeding = true;
+                feedPaused = false;
+                fedSeconds = 0;
+                lastFeedMs = robot.nowMs();
                 feedClock.reset();
-            } else if (stepClock.seconds() >= AutoConfig.SHOT_WAIT_SECONDS || clock.seconds() >= AutoConfig.LAST_SHOT_START_SECONDS) {
+            } else if (!forced &&
+                    (farStart
+                            ? waited >= AutoConfig.SHOT_WAIT_SECONDS || tooLate
+                            : shots > 0 && tooLate)) {
+
                 gateWanted = false;
                 cantShoot = true;
                 return true;
             }
             return false;
         }
-        if (feedClock.seconds() >= AutoConfig.FEED_SECONDS) {   // all 4 shot: gates close before the robot moves again
+        double now = robot.nowMs();
+        if (!feedPaused) fedSeconds += (now - lastFeedMs) / 1000.0;   // pauses don't count
+        lastFeedMs = now;
+        if (fedSeconds >= AutoConfig.FEED_SECONDS
+                || feedClock.seconds() >= AutoConfig.MAX_VOLLEY_SECONDS) {   // all shot: gates close before the robot moves again
             feeding = false;
             shotDone();
             return true;
         }
+        // NEAR start: each ball slows the flywheels, so hold the next one until they recover (as in VKTelOp).
+        if (!farStart && !forced) {
+            double slowest = Math.min(robot.launcher.rpm1(), robot.launcher.rpm2());
+            if (!feedPaused && slowest < robot.targetRpm() - ShotConfig.FEED_PAUSE_DROP_RPM) {
+                feedPaused = true;
+                pausedAtMs = now;
+            } else if (feedPaused && (slowest >= robot.targetRpm() - ShotConfig.FEED_RESUME_RPM
+                    || now - pausedAtMs >= AutoConfig.MAX_FEED_PAUSE_SECONDS * 1000.0)) {
+                feedPaused = false;
+            }
+        }
         gateWanted = true;
-        intake = AutoConfig.INTAKE_POWER;
-        transferRpm = ShotConfig.TRANSFER_RPM;
+        if (!feedPaused) {
+            intake = AutoConfig.INTAKE_POWER;
+            transferRpm = ShotConfig.TRANSFER_RPM;
+        }
         return false;
     }
 
@@ -314,7 +350,7 @@ public abstract class MatchAuto extends OpMode {
     /** Every loop: keep the turret on the cell, also while driving, so it is already there when the robot arrives. */
     private void aimTurret() {
         if (!turret.present()) return;
-        boolean straight = placedFacingCell() || parking || finished;   // straight at the end: TeleOp assumes it starts that way
+        boolean straight = placedFacingCell() || parking || finished || clock.seconds() >= 29.3;
         turret.update(robot.nowMs(), robot.follower.pose(), aimFar, straight);
         robot.useTurretAim(turret.onTarget(straight)
                 && (!placedFacingCell() || Math.abs(robot.aimErrorDegrees()) <= ShotConfig.CHASSIS_AIM_TOLERANCE_DEGREES));
@@ -341,6 +377,7 @@ public abstract class MatchAuto extends OpMode {
         Pose p = robot.follower.pose();
         robot.faults.show(telemetry);
         telemetry.addData("Doing", doing);
+        if (forcedWhy != null) telemetry.addData("Shot was FORCED because", forcedWhy);
         telemetry.addData("Hive", hive.summary());
         telemetry.addData("Time", "%.1f s   volleys %d   tips %d   re-plans %d", clock.seconds(), shots, tips, replans);
         telemetry.addData("Pose", "%.1f, %.1f, %.0f deg", p.x(), p.y(), Math.toDegrees(p.heading()));

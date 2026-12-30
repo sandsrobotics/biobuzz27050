@@ -30,6 +30,8 @@ public final class CellTurret {
     private final HiveWebcam webcam;
     private final TurretAim map = new TurretAim(), camera = new TurretAim();
     private boolean far, seeded;
+    /** false = ignore the AprilTags and aim from the field map only. */
+    public boolean useCamera = true;
 
     public CellTurret(HardwareMap hardwareMap, boolean blue) {
         this.blue = blue;
@@ -92,7 +94,7 @@ public final class CellTurret {
     public void close() { webcam.close(); }
 
     private boolean usingCamera() {
-        return camera.cameraConfirmed()
+        return useCamera && camera.cameraConfirmed()
                 && Math.hypot(camera.cellX() - map.cellX(), camera.cellY() - map.cellY()) <= MAX_CAMERA_SHIFT_IN;
     }
 
