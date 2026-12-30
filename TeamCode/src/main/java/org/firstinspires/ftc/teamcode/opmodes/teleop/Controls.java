@@ -3,37 +3,32 @@ package org.firstinspires.ftc.teamcode.opmodes.teleop;
 import com.qualcomm.robotcore.hardware.Gamepad;
 
 /**
- * THE BUTTON MAP. ONE controller. Drive with the sticks. To change a button, edit ONE line below.
+ * THE BUTTON MAP. ONE controller. To change a button, edit ONE line below. What a button starts is in MatchTeleOp / VKTelOp.
  *
  *   LEFT STICK ........ drive: up/down = forward/back, left/right = slide sideways (strafe)
  *   RIGHT STICK X ..... turn
  *
- *   RIGHT TRIGGER ..... SHOOT: tap ONCE for a burst. When the flywheels are at speed and the turret is on the hive, the
- *                       gates open and the intake feeds for ShotConfig.BURST_SECONDS. Tap again to cancel.
- *   RIGHT BUMPER ...... intake on / off (tap to toggle)
- *   B ................. flower arm down / up (toggle)
- *   Y ................. tell the robot the OTHER hive is up (the camera normally notices by itself)
+ *   RIGHT TRIGGER ..... SHOOT: tap ONCE, all balls go as soon as the flywheels are ready, at the latest
+ *                       ShotConfig.SHOT_WAIT_SECONDS after the tap. STAND STILL. Tap again to cancel.
+ *                       The turret aims by itself but never holds a shot back: check where it points.
+ *   RIGHT BUMPER ...... intake on / off. It stops by itself at 4 balls (lights GREEN) and starts again after the shot;
+ *                       tap while it is stopped = run it anyway
+ *   B ................. flower arm down / up
+ *   Y ................. tell the robot the OTHER hive cell is up (the camera normally notices by itself)
  *
  *   HOLD to drive somewhere, LET GO to stop and drive by hand (the sticks do nothing while you hold):
- *     LEFT BUMPER ..... straight in front of the hive that is UP, facing it
+ *     LEFT BUMPER ..... straight in front of the cell that is UP, facing it
  *     LEFT TRIGGER .... park
  *   BLOCKED + long rumble = something is in the way: let go, drive around it, hold again.
  *
- *   X ................. HOLD: gates OPEN by hand (they close when you let go)
- *   D-PAD UP .......... flywheel pre-spin on / off
- *   BACK .............. reset pose to the start by our GARDEN
- *   In INIT: D-pad left = RED, D-pad right = BLUE.
+ *   BACK .............. HOLD 1 s: reset the pose to the start spot (odometry drifted)
+ *   In INIT: D-pad left / right = RED / BLUE, D-pad down / up = start on the AUDIENCE / SCORING side.
  *
- *   VKTelOp DIFFERENCES (everything above stays the same unless listed here):
- *   A ................. HOLD: drive beside the hive that is UP (turns only if the turret can't reach it)
- *   RIGHT TRIGGER ..... flywheels always spinning; tap = open blocker, wait, feed every ball, close. Doesn't wait for the aim.
- *   X ................. turret auto aim on / off (starts ON). Turning it back ON re-finds the hive:
- *                       if the aim drifts, tap X twice.
- *   LEFT TRIGGER ...... park only while turret auto aim is ON.
- *                       Auto aim OFF: hold it and RIGHT STICK X turns the turret by hand (the robot does not turn)
- *   BACK .............. HOLD 1 s = reset pose to the start spot (odometry drifted)
- *   D-PAD UP .......... not used
- *   In INIT: D-pad up = start on the SCORING side, D-pad down = start on the AUDIENCE side.
+ *   ONLY TELEOP:   X ..... HOLD: gates open by hand (the intake stops meanwhile)
+ *   ONLY VKTelOp:  A ..... HOLD: drive beside the hive, in line with the cell that is UP
+ *                  X ..... turret auto aim on / off. Turning it back ON finds the cell again: if the aim drifts, tap X twice.
+ *                  LEFT TRIGGER + RIGHT STICK X, auto aim OFF: turn the turret by hand (no parking then)
+ *                  The intake starts ON.
  *
  * Nothing depends on how hard you press: the triggers count as pressed past halfway. Only the sticks are analog.
  * Every "...pressed" method remembers the last state, so call each one exactly once per loop.
@@ -43,8 +38,8 @@ public final class Controls {
     private static final double TRIGGER_PRESSED = 0.5;   // a trigger counts as a button pressed past halfway
 
     private final Gamepad pad;
-    private final Edge y = new Edge(), up = new Edge(),
-            back = new Edge(), shot = new Edge(), flower = new Edge(), intake = new Edge(),
+    private final Edge y = new Edge(),
+            shot = new Edge(), flower = new Edge(), intake = new Edge(),
             turretAim = new Edge();
 
     public Controls(Gamepad pad) { this.pad = pad; }
@@ -60,13 +55,11 @@ public final class Controls {
     // ---- pressed once -------------------------------------------------------------------------
     public boolean shootBurst() { return shot.pressed(pad.right_trigger > TRIGGER_PRESSED); }   // tap: starts (or cancels) a burst
     public boolean otherHiveUp() { return y.pressed(pad.y); }
-    public boolean preSpinToggle() { return up.pressed(pad.dpad_up); }
     public boolean flowerArmToggle() { return flower.pressed(pad.b); }
     public boolean intakeToggle() { return intake.pressed(pad.right_bumper); }
-    public boolean resetPosition() { return back.pressed(pad.back); }
     public boolean turretAimToggle() { return turretAim.pressed(pad.x); }
 
-    // ---- hold to drive somewhere (HeldDrives) -------------------------------------------------
+    // ---- hold to drive somewhere -------------------------------------------------
     public boolean holdShootingSpot() { return pad.a; }                                 // VKTelOp only
     public boolean holdFrontSpot() { return pad.left_bumper; }
     public boolean holdPark() { return pad.left_trigger > TRIGGER_PRESSED; }         // VKTelOp: auto aim ON only, see turretByHand

@@ -7,7 +7,7 @@ package org.firstinspires.ftc.teamcode.config;
  * HOW TO ADD A MEASURED POINT: add ONE line to POINTS: {distance in inches, RPM}.
  * Read the distance from the Driver Station line "Shot range", find the RPM that scores
  * there, add the row. Order does not matter. The RPM follows a straight line through the points,
- * and keeps going along that line past the first and last point.
+ * and keeps going down that line closer than the first point. Further than the last point it stays at the last RPM: a guess there overshoots.
  */
 public final class ShotConfig {
     private ShotConfig() { }
@@ -23,7 +23,7 @@ public final class ShotConfig {
 
     /**
      * Closer than this (inches, same number as the "Distance" telemetry line) a shot can't go in, so VKTelOp
-     * refuses to start a burst and stops one that is running. GUESS = the closest table point: drive in
+     * refuses to shoot. GUESS = the closest table point: drive in
      * until shots stop scoring, read "Distance", and put that number here.
      */
     public static final double MIN_SHOT_DISTANCE_IN = 24.0;
@@ -32,16 +32,13 @@ public final class ShotConfig {
     public static final double RPM_STEP = 1.0;
 
     /** Each flywheel counts as ready when it is within this many RPM of the target. */
-    public static final double READY_TOLERANCE_RPM = 200.0;
-    /** ...and must stay there this long (seconds) so a passing wobble do
-     * es not trigger a feed. */
+    public static final double READY_TOLERANCE_RPM = 60.0;   // was 200: that let shots go 200 RPM too fast or too slow
+    /** Or within this many RPM once the speed has stopped changing: then waiting longer doesn't help (low battery, PIDF off). */
+    public static final double STEADY_TOLERANCE_RPM = 200.0;
+    /** ...and must stay there this long (seconds) so a passing wobble does not trigger a feed. */
     public static final double READY_HOLD_SECONDS = 0.05;
     /** Delay before reporting a persistent launcher speed problem. */
     public static final double MAX_SPINUP_WAIT_SECONDS = 1.5;
-    /** The front of the chassis may be this far from the cell bearing and still count as aimed. */
-    public static final double CHASSIS_AIM_TOLERANCE_DEGREES = 5.0;
-    /** Recent camera tx may add this much residual aim error. */
-    public static final double AIM_TOLERANCE_DEGREES = 2.0;
 
     // ---- launcher velocity PIDF (was only set in the Two Ball Spin test OpMode) -------------------
     public static final double LAUNCHER_P = 100.0;
@@ -51,15 +48,8 @@ public final class ShotConfig {
 
     /** Transfer roller speed while shooting. */
     public static final double TRANSFER_RPM = 800.0;       // was 500 (TwoBallSpinTest start); motor max ~1150
-    /** TeleOp burst: after one tap the gates stay open and the intake feeds for this long (all balls go out in one burst). */
-    public static final double BURST_SECONDS = 4.5;
-    /**
-     * During a burst the feed PAUSES when either flywheel falls this many RPM under the target (a ball just
-     * took its speed), so the next ball doesn't go out slow and short. BURST_SECONDS counts only feeding time.
-     */
-    public static final double FEED_PAUSE_DROP_RPM = 100.0;
-    /** ...and starts again once both flywheels are back within this many RPM of the target. */
-    public static final double FEED_RESUME_RPM = 40.0;
-    /** If the flywheels are not at speed and the chassis is not aimed this long after the tap, the burst is cancelled. */
-    public static final double BURST_READY_TIMEOUT_SECONDS = 4.0;
+    /** Intake + transfer run this long per shot: all 4 balls. Auto and TeleOp. */
+    public static final double FEED_SECONDS = 2.0;
+    /** The balls go when the flywheels are ready, at the latest this long after the trigger (or after arriving, in the auto). */
+    public static final double SHOT_WAIT_SECONDS = 1.5;
 }

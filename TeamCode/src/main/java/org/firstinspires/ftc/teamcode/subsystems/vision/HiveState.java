@@ -17,8 +17,8 @@ import org.firstinspires.ftc.teamcode.subsystems.vision.HiveCamera.Up;
  */
 public final class HiveState {
     /** The camera must keep saying the same thing this long (the HIVE swings, single frames can be wrong). */
-    private static final double CONFIRM_MS = 300;
-    private static final int CONFIRM_READINGS = 3;
+    private static final double CONFIRM_MS = 500;
+    private static final int CONFIRM_READINGS = 5;
     private static final double STREAK_EXPIRES_MS = 1500;
     /** After the driver presses Y, the camera keeps quiet this long. */
     private static final double DRIVER_WINS_MS = 5000;
@@ -31,9 +31,6 @@ public final class HiveState {
 
     /** What a cell looks like when it is up / down: {height, distance}. Static: the auto teaches the TeleOp. */
     private static double[] upLooks, downLooks;
-    /** The steady look of our near / far cell from about here, and how many frames in a row it looked different. */
-    private final double[][] steady = new double[2][];
-    private final int[] changed = new int[2];
 
     private final boolean blue;
     private boolean farUp;
@@ -88,18 +85,11 @@ public final class HiveState {
         streak = Up.UNKNOWN;
     }
 
-    /** One look through the cameras. UNKNOWN = nothing new or not clear. */
-    public Up look(HiveWebcam webcam, HiveCamera limelight) {
-        Up up = lookWebcam(webcam);
-        return up != Up.UNKNOWN ? up : limelight.upCell();
-    }
-
-    private Up lookWebcam(HiveWebcam webcam) {
+    /** What the newest camera picture says. UNKNOWN = nothing new or not clear. */
+    public Up look(HiveWebcam webcam) {
         if (!HiveWebcam.tiltKnown() || webcam.frames() == lastFrame) return Up.UNKNOWN;
         lastFrame = webcam.frames();
         double[] near = webcam.looks(cell(false)), far = webcam.looks(cell(true));
-        noticeTip(0, near);
-        noticeTip(1, far);
         if (near != null && far != null) {
             double higher = near[0] - far[0];
             if (Math.abs(higher) >= VisionConfig.UP_CELL_LOWER_BY_INCHES / 2 + TILT_ERROR * Math.abs(near[1] - far[1])) {
@@ -112,26 +102,6 @@ public final class HiveState {
         if (nearUp != null && farIsUp != null && nearUp.equals(farIsUp)) return Up.UNKNOWN;   // they can't both be up or down
         if (nearUp != null) return nearUp ? Up.NEAR : Up.FAR;
         return farIsUp == null ? Up.UNKNOWN : farIsUp ? Up.FAR : Up.NEAR;
-    }
-
-    /** A cell that rises or drops while we look at it from the same distance has tipped: now both looks are known. */
-    private void noticeTip(int cell, double[] seen) {
-        if (seen == null) return;
-        double[] was = steady[cell];
-        if (was == null || Math.abs(seen[1] - was[1]) > SAME_DISTANCE_IN) {
-            steady[cell] = seen;
-            changed[cell] = 0;
-            return;
-        }
-        double rise = seen[0] - was[0];
-        if (Math.abs(rise) < 0.6 * VisionConfig.UP_CELL_LOWER_BY_INCHES + TILT_ERROR * Math.abs(seen[1] - was[1])) {
-            changed[cell] = 0;
-        } else if (++changed[cell] >= CONFIRM_READINGS) {
-            upLooks = rise > 0 ? seen : was;
-            downLooks = rise > 0 ? was : seen;
-            steady[cell] = seen;
-            changed[cell] = 0;
-        }
     }
 
     /** Is this lone cell up? null = can't tell. */
@@ -148,12 +118,11 @@ public final class HiveState {
     }
 
     /** While waiting for START of the AUTO, when the near cell is up for sure (manual 10.3.1): learn what up and down look like. */
-    public void learnBeforeMatch(HiveWebcam webcam, HiveCamera limelight, double[] at) {
+    public void learnBeforeMatch(HiveWebcam webcam, double[] at) {
         learnTilt(webcam, at);
         double[] near = webcam.looks(cell(false)), far = webcam.looks(cell(true));
         if (near != null) upLooks = near;
         if (far != null) downLooks = far;
-        limelight.learnUpCell();
     }
 
     /** In INIT, standing still at a known pose {x, y} on the real field, turret straight: work out the camera's tilt. */

@@ -11,29 +11,33 @@ teamcode/
 │   ├── FieldConfig.java            field size, HIVE, FLOWERS, GARDEN, LOADING ZONE, and every robot position (start, shooting spots, park)
 │   ├── ShotConfig.java             THE shot table (distance in -> flywheel RPM), launcher PIDF, "at speed" rule, feeder RPM
 │   ├── GateConfig.java             the two gate servos: names, open/closed positions, how long they take to open
+│   ├── PollenSensorConfig.java      ball sensor distances, how fast the intake stops when full, RGB light colors
+│   ├── TurretConfig.java           turret servos, limits and aiming
 │   ├── ColorSorterConfig.java       color thresholds and servo positions from TwoBallSpinTest
 │   ├── FlowerArmConfig.java         paired flower pickup servo names and up/down positions
-│   ├── VisionConfig.java           body-mounted Limelight name, AprilTag pipeline slot, tag ids, and target alignment
-│   └── AutoConfig.java             auto speeds, feed time, pickup times, time limits, numbers for planning
+│   ├── VisionConfig.java           turret webcam settings, tag ids (and the Limelight, only for TEST SUITE)
+│   └── AutoConfig.java             auto speeds, feed time, longest wait before a shot, pickup times, wait for the partner's tip
 │
 ├── subsystems/                   one file per part of the robot
 │   ├── Intake.java                 intake/feeder motors: collect with power, feed at a steady RPM
 │   ├── Gate.java                   the two gate servos: closed by default, open only while shooting
 │   ├── ColorSorter.java             color1/color2 sensors control the servo0 color diverter
+│   ├── BallSensors.java            FULL = 4 balls: stops the intake in the TeleOps, and the two RGB lights
 │   ├── FlowerArm.java              paired flower pickup servos, stowed UP by default
 │   ├── Launcher.java               the two flywheels: set RPM, read RPM, "at speed"
-│   ├── CellTurret.java             turret aiming for the auto (same Turret/TurretAim/webcam as VKTelOp)
+│   ├── CellTurret.java             turret aiming, the same for the auto and both TeleOps
 │   ├── ShotTable.java              distance -> RPM (linear interpolation of ShotConfig.POINTS), distance to a HIVE cell
 │   ├── PinpointCheck.java          checks the Pinpoint is READY before the match (the auto will not start if not)
 │   └── vision/
-│       ├── HiveCamera.java         body-mounted Limelight: checks aim and tells which HIVE cell is up
+│       ├── HiveCamera.java         body-mounted Limelight: only used by TEST SUITE
 │       ├── HiveWebcam.java         turret webcam: finds our cells' tags, their height and distance; works out its own tilt in INIT
-│       └── HiveState.java          WHICH CELL IS UP: webcam, Limelight, ball count and the driver's Y in one answer (auto + VKTelOp)
+│       └── HiveState.java          WHICH CELL IS UP: webcam, ball count and the driver's Y in one answer
 │
 ├── robot/
 │   ├── Robot.java                  ONE object used by auto and TeleOp: drive, intake, launcher, gates, color sorter, flower arm, camera, Pinpoint.
-│   │                               Answers "what RPM?", "at speed?", "aimed?", "ready to feed?". Call update() once per loop.
+│   │                               Answers "what RPM?", "at speed?", "too close?", "full?". Call update() once per loop.
 │   ├── Faults.java                 plain-English problems for the Driver Station (shows NOTHING when all is well)
+│   ├── Tasks.java                  EVERYTHING THE ROBOT CAN DO, one method per task (Ivy commands): shoot, drive, collect, flower, park... Auto and TeleOps
 │   └── MatchState.java             the position the auto leaves for TeleOp
 │
 ├── opmodes/
@@ -42,19 +46,19 @@ teamcode/
 │   │   ├── AutoRedFar.java         red, back to the far wall: waits for the partner's tip
 │   │   ├── AutoBlueAud.java        blue, back to the AUDIENCE wall: same route as AutoRedFar
 │   │   ├── AutoBlueFar.java        blue, back to the far wall: same route as AutoRedAud
-│   │   ├── MatchAuto.java          the auto's brain: picks the next job from position, up cell, balls and time left; parks in time
-│   │   ├── RouteOnlyAuto.java      drive-only check of the GARDEN start (AutoRouteOnlyRed / AutoRouteOnlyBlue)
-│   │   ├── MatchRoute.java         THE PATHS as plain data (red side; blue is rotated 180 degrees), from anywhere to every job
+│   │   ├── MatchAuto.java          THE AUTO PLANS: nearStart() and farStart(), lists of tasks
+│   │   ├── MatchRoute.java         the paths (red side; blue is rotated 180 degrees)
 │   │   ├── PathDrive.java          drives a list of Moves with Pedro, holds the end spot, gives up if blocked
-│   │   ├── ManualPathDrive.java    the older waypoint driver (not used now)
 │   │   └── MovePaths.java          turns a Move into a Pedro path
 │   └── teleop/                     all driver-controlled modes in one place
-│       ├── MatchTeleOp.java        the "TELEOP" OpMode: turret aims by itself, burst waits until ready, hold to drive
+│       ├── MatchTeleOp.java        the "TELEOP" OpMode: which button starts which task
+│       ├── VKTelOp.java            "VKTelOp": TELEOP plus a few buttons
 │       ├── Controls.java           THE match button map
-│       ├── HeldDrives.java         hold a button to drive to a spot, let go to stop (TELEOP and VKTelOp)
+│       ├── CameraAimTeleOp.java    drive + turret camera aiming only, for tuning
 │       └── TwoBallSpinTest.java    mechanism and color-sorter bench test
 │
 ├── tests/
+│   ├── FlywheelPIDFTuner.java      tunes the flywheel speed control
 │   └── TestSuite.java              ONE test OpMode with a menu: wheels, intake, color sorter, gates, launcher, flower arm, camera, shot table, odometry
 │
 ├── (TeamCode/paths/)             BioBuzz_Red_Auto.pp and BioBuzz_Blue_Auto.pp: the auto route for the Pedro Pathing visualizer
@@ -83,7 +87,7 @@ Driver Station Robot Configuration: the **2026 BioBuzz** configuration. The Pinp
 | goBILDA Pinpoint odometry | `odo` | `config/RobotConfig.java`; pod offsets and directions in `pedro/Constants.java` |
 | Gate servos (keep balls from flying out): right / left | `servo3` / `servo2` | `config/GateConfig.java` (names and positions copied from TwoBallSpinTest) |
 | Color sensors (top / bottom) and color diverter | `color1` / `color2` / `servo0` | `config/RobotConfig.java` and `config/ColorSorterConfig.java` |
-| Flower pickup arm servos (both forward) | `servo4B` / `servo5B` | `config/FlowerArmConfig.java` (UP: 0.591 / 0.185; DOWN: 0.081 / 0.699) |
+| Flower pickup arm servos (both forward) | `servo3B` / `servo5B` | `config/FlowerArmConfig.java` (UP: 0.817 / 0.179; DOWN: 0.313 / 0.683) |
 | Limelight 3A (fixed to the robot body) | `limelight` | `config/VisionConfig.java` (AprilTag pipeline slot there too) |
 | Webcam (streamed by Two Ball Spin test) | `Webcam 1` | `config/RobotConfig.java` |
 
@@ -103,9 +107,10 @@ The drivetrain code assumes port 0 is front-left, 1 front-right, 2 back-left, 3 
 | change the Limelight name or pipeline | `config/VisionConfig.java` |
 | change optional camera checks | `config/VisionConfig.java` |
 | change a button | `opmodes/teleop/Controls.java` (one line per button) |
-| change how long the shoot burst lasts | `config/ShotConfig.java` `BURST_SECONDS` (and `BURST_READY_TIMEOUT_SECONDS`) |
+| change how long a shot feeds, or how long it waits to be ready | `config/ShotConfig.java` `FEED_SECONDS`, `SHOT_WAIT_SECONDS` |
 | move a start / shooting / park position | `config/FieldConfig.java` (`START` = by our GARDEN, `START_FAR` = the opposite wall) |
-| change what the auto does, or its order | `opmodes/auto/MatchAuto.java` `plan()` (pickup order: `start()`) |
+| change what the auto does, or its order | `opmodes/auto/MatchAuto.java`: `nearStart()`, `farStart()` |
+| add something new the robot can do | a new method in `robot/Tasks.java`, then use it in an auto plan or on a button |
 | change a path the auto drives | `opmodes/auto/MatchRoute.java` |
 | change auto speeds, feed time, pickup times, time limits | `config/AutoConfig.java` |
 | change drivetrain / Pinpoint pod offsets / follower tuning | `pedro/Constants.java` |
@@ -119,17 +124,17 @@ The drivetrain code assumes port 0 is front-left, 1 front-right, 2 back-left, 3 
 
         LEFT STICK  = drive (up/down forward/back,       Y = other HIVE cell is up
                       left/right slide sideways)         X = HOLD: gates open by hand
-        D-PAD up    = flywheel pre-spin on/off           A = not used
+        D-PAD down/up = start side in INIT               A = not used
         D-PAD left/right = alliance in INIT              B = flower arm UP / DOWN toggle
         (in INIT: left = RED, right = BLUE)              RIGHT STICK X = turn
-                                                         BACK = reset estimated pose to START
+                                                         BACK = hold 1 s: reset pose to START
 ```
 That is TELEOP (`MatchTeleOp`). `VKTelOp` has the same hold-to-drive buttons plus HOLD A = beside the up hive; what differs is listed at the top of `Controls.java`.
 
-A burst: tap RIGHT TRIGGER, the flywheels spin up while the driver turns the chassis to face the selected cell, then the gates open and both intake rollers feed for `BURST_SECONDS` (4.5 s). Right bumper toggles both intake rollers on/off. B toggles the flower arm; it starts UP and returns UP when a match ends. Moving a stick cancels an automatic drive.
+A shot (`shoot()` in `robot/Tasks.java`): tap RIGHT TRIGGER, the gates open, and as soon as the flywheels are at speed and the turret is on the cell (1.5 s at most) intake and transfer feed for `FEED_SECONDS` (2 s). Right bumper toggles both intake rollers on/off. B toggles the flower arm; it starts UP and returns UP when a match ends. Let go of a hold-to-drive button to stop; the sticks do nothing while you hold it.
 
 ## Driver Station problems
-When something is wrong the Driver Station shows a line starting with `!!` that says what and which part (for example which flywheel is not turning, or that the Limelight sends no data). When all is well there are no such lines: copy the line as it is and it points at the fix.
+When something is wrong the Driver Station shows a line starting with `!!` that says what and which part (for example which flywheel is not turning). When all is well there are no such lines: copy the line as it is and it points at the fix.
 
 ## How a shot works
 1. The turret points at the chosen HIVE cell (place the robot with the turret STRAIGHT AHEAD). No turret in the configuration: the whole robot turns to face it.

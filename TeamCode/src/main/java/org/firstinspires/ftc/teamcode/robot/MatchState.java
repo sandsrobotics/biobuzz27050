@@ -13,13 +13,12 @@ public final class MatchState {
     public static double x, y, headingRadians;
     /** Which cell is up after our last auto shot: true = the alliance's FAR cell. */
     public static boolean farCellUp;
-    public static int tipsEstimated;
     public static long savedAtMs;
 
     public static void save(boolean blueAlliance, double px, double py, double heading,
-                            boolean farUp, int tips) {
+                            boolean farUp) {
         valid = true; blue = blueAlliance; x = px; y = py; headingRadians = heading;
-        farCellUp = farUp; tipsEstimated = tips; savedAtMs = System.currentTimeMillis();
+        farCellUp = farUp; savedAtMs = System.currentTimeMillis();
     }
 
     /** True if the saved pose is recent enough to trust (default: within 10 minutes). */

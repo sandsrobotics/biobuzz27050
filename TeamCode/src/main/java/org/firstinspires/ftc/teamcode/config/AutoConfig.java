@@ -17,37 +17,19 @@ public final class AutoConfig {
     public static final double MAX_DECELERATION = Double.POSITIVE_INFINITY;
 
     // ---- shooting -------------------------------------------------------------------------
-    public static final double FEED_SECONDS = 2.0;          // supplied route uses a 2 s feed for each volley
-    public static final double CHASSIS_AIM_SETTLE_SECONDS = 0.10;
-    /** Not at speed or not aimed after this long: SKIP the shot (gates stay closed) so the auto can't freeze. */
-    public static final double SHOT_WAIT_SECONDS = 3.0;
-    /** After this many seconds of auto no new shot is started: go and park. */
-    public static final double LAST_SHOT_START_SECONDS = 999.0;
-    /** NEAR start only: not "ready" after this long = open the gates and SHOOT ANYWAY (never skip the preload). */
-    public static final double FORCE_SHOT_SECONDS = 3.0;
-    /** NEAR start only: the longest one pause for the flywheels to recover, and the longest one whole volley. */
-    public static final double MAX_FEED_PAUSE_SECONDS = 0.5, MAX_VOLLEY_SECONDS = 4.0;
+    /** The first shot may wait this long: the flywheels start from standstill. Later shots: ShotConfig.SHOT_WAIT_SECONDS. */
+    public static final double FIRST_SHOT_WAIT_SECONDS = 3.0;
 
     // ---- collecting -----------------------------------------------------------------------
     public static final double INTAKE_POWER = 1.0;
-    public static final double GARDEN_DWELL_SECONDS = 2.0;   // GUESS: sit on the balls with the intake running
-    public static final double FLOWER_DWELL_SECONDS = 4.0;   // sit still with the intake running. Shorter when time is short, never below the next line
-    public static final double FLOWER_DWELL_MIN_SECONDS = 1.5;   // GUESS: less than this is not worth the trip
+    public static final double GARDEN_DWELL_SECONDS = 1.5;   // GUESS: sit in the corner with the intake running
+    public static final double FLOWER_DWELL_SECONDS = 3.0;   // intake running: half before and half after the nudge to the left
 
     // ---- moving ---------------------------------------------------------------------------
     /** A drive step is done this close to its end point (inches). */
     public static final double ARRIVE_TOLERANCE_IN = 2.0;
 
-    // ---- planning (MatchAuto decides what still fits) ----------------------------------------
-    /** Be parked by this time. The auto lasts 30 s. */
-    public static final double PARKED_BY_SECONDS = 999.0;
-    /**
-     * AutoRedFar / AutoBlueAud: the near cell is up first, so wait up to this long for our partner to tip the HIVE. Tipped:
-     * go on at once with the full route (about 16 s). Not tipped: drive round, shoot the near cell, park (about 9 s).
-     */
-    public static final double WAIT_FOR_PARTNER_TIP_SECONDS = 8.0;
-    /** Not tipped: true = park after that one shot, false = also fetch a FLOWER load and shoot it if time allows. */
-    public static final boolean PARK_AFTER_NO_TIP_SHOT = true;
-    /** For the time estimate: average driving speed (in/s), plus this long to start and settle each drive. */
-    public static final double AVERAGE_SPEED = 34.0, DRIVE_OVERHEAD_SECONDS = 0.6;
+    // ---- far start (AutoRedFar / AutoBlueAud) -------------------------------------------------
+    /** Wait this long for our partner to tip the HIVE, then drive round and shoot the near cell instead. */
+    public static final double WAIT_FOR_PARTNER_TIP_SECONDS = 5.0;
 }

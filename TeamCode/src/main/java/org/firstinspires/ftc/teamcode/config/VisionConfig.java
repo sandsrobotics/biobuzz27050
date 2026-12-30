@@ -25,6 +25,11 @@ public final class VisionConfig {
     public static final String HIVE_WEBCAM = "camera";
     /** 640x480 has lens calibration in the SDK for the Logitech webcams; without it range/angle are wrong. */
     public static final int HIVE_WIDTH = 640, HIVE_HEIGHT = 480;
+    /**
+     * Ignore a cell unless this many percent of its 4 tags are in the picture. From ONE tag (25) the SDK still works out a
+     * position, but it jumps around by many inches.
+     */
+    public static final int MIN_CELL_PERCENT = 50;
     /** Higher = faster but sees tags only from closer. Try 3 if the loop is slow. */
     public static final float HIVE_DECIMATION = 2.0f;
     /** Manual exposure (ms) stops motion blur; 0 = auto. Try 6 with gain 200 if tags drop out while turning. */

@@ -25,13 +25,13 @@ public final class ShotTable {
     }
 
     /**
-     * RPM for a distance: a straight line through the table points. Between points it follows that segment;
-     * outside the table it keeps going along the first / last segment's line (with only two points, one line
-     * through both is used at every distance).
+     * RPM for a distance: a straight line through the table points, continued below the first one.
+     * Past the last point it stays at that RPM.
      */
     public static double rpm(double distance) {
         if (!Double.isFinite(distance) || TABLE.length == 0) return 0.0;
         if (TABLE.length == 1) return TABLE[0][1];
+        distance = Math.min(distance, TABLE[TABLE.length - 1][0]);
         int i = 1;
         while (i < TABLE.length - 1 && distance > TABLE[i][0]) i++;
         double span = TABLE[i][0] - TABLE[i - 1][0];

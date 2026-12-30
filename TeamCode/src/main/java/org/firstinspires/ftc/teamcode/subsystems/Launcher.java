@@ -18,6 +18,10 @@ public final class Launcher {
     private final DcMotorEx motor2;
     private double lastCommand = Double.NaN;   // skip hub writes when nothing changed
     private double rpm1, rpm2;
+    /** Steady = changed less than this in this time. (The encoder reads in steps of about 43 RPM.) */
+    private static final double STEADY_RPM = 50, STEADY_MS = 300;
+    private boolean steady;
+    private double before1, before2, checkedMs;
     private double atSpeedSinceMs = Double.NaN;
 
     public Launcher(HardwareMap hardwareMap) {
@@ -52,9 +56,14 @@ public final class Launcher {
     public void update(double targetRpm, double nowMs) {
         rpm1 = motor1.getVelocity() * 60.0 / RobotConfig.LAUNCHER_TICKS_PER_REV;
         rpm2 = motor2.getVelocity() * 60.0 / RobotConfig.LAUNCHER_TICKS_PER_REV;
-        boolean there = targetRpm > 0
-                && Math.abs(rpm1 - targetRpm) <= ShotConfig.READY_TOLERANCE_RPM
-                && Math.abs(rpm2 - targetRpm) <= ShotConfig.READY_TOLERANCE_RPM;
+        if (nowMs - checkedMs >= STEADY_MS) {
+            steady = Math.abs(rpm1 - before1) <= STEADY_RPM && Math.abs(rpm2 - before2) <= STEADY_RPM;
+            before1 = rpm1;
+            before2 = rpm2;
+            checkedMs = nowMs;
+        }
+        double off = Math.max(Math.abs(rpm1 - targetRpm), Math.abs(rpm2 - targetRpm));
+        boolean there = targetRpm > 0 && (off <= ShotConfig.READY_TOLERANCE_RPM || steady && off <= ShotConfig.STEADY_TOLERANCE_RPM);
         if (!there) atSpeedSinceMs = Double.NaN;
         else if (Double.isNaN(atSpeedSinceMs)) atSpeedSinceMs = nowMs;
     }

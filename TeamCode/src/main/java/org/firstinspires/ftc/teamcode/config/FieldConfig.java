@@ -66,21 +66,30 @@ public final class FieldConfig {
      * The other start: back against the wall behind the FAR cell, facing it, right side just left of the centre seam (C/D).
      * MANUAL G304: anywhere touching the wall, fully on our side, not touching a FLOWER, not in the LOADING ZONE.
      */
-    public static final double[] START_FAR = {58, 133.5, 270};    /** Move straight forward from the wall before turning toward the garden. */
+    public static final double[] START_FAR = {58, 133.5, 270};
+    /** Move straight forward from the wall before turning toward the garden. */
     public static final double[] START_CLEAR = {START[0], 14, START[2]};
     /**
-     * GARDEN: the balls lie along the AUDIENCE wall (x 1 to 10, about 1.5 in off the wall). The robot finishes turning
-     * before GARDEN_LINEUP, then sweeps along that wall facing the red wall, intake on. Hugging the wall is what makes the
-     * intake reach the balls: raise y only if the robot scrapes it.
+     * GARDEN: the balls lie along the AUDIENCE wall (x 1 to 10, about 1.5 in off the wall). The robot comes in turned to
+     * GARDEN_ANGLE, so its FRONT LEFT corner is on that wall and no ball slips past it. It slides along the wall like that
+     * to GARDEN_AT_BALLS, then straightens out flat into the corner (GARDEN_IN), intake on.
      */
-    public static final double GARDEN_SWEEP_Y = ROBOT_HALF_IN - 0.9;
-    public static final double[] GARDEN_LINEUP = {27, GARDEN_SWEEP_Y, 180};
+    public static final double GARDEN_ANGLE = 193;
+    public static final double GARDEN_SWEEP_Y = ROBOT_HALF_IN - 0.9;       // robot flat along the wall. Raise only if it scrapes
+    /** Same wall contact with only the corner touching: the turned robot needs more room. */
+    private static final double TURNED = Math.toRadians(GARDEN_ANGLE - 180);
+    public static final double GARDEN_CORNER_Y = GARDEN_SWEEP_Y + ROBOT_HALF_IN * (Math.cos(TURNED) + Math.sin(TURNED) - 1);
+    public static final double[] GARDEN_LINEUP = {27, GARDEN_CORNER_Y, GARDEN_ANGLE};
+    public static final double[] GARDEN_AT_BALLS = {11, GARDEN_CORNER_Y, GARDEN_ANGLE};    // front right corner almost on the red wall
     public static final double[] GARDEN_IN = {8.1, GARDEN_SWEEP_Y, 180};    // front 0.8 in off the red wall. Lower x = deeper
     /** Far shot spot: tuned to about 1690 RPM from the rear cell. */
     public static final double[] FAR_SPOT = {38.6, 126.1, 291.0};
     /** Facing the rear FLOWER: the arm is lowered here, then the robot drives straight in. */
     public static final double[] FLOWER_LINEUP = {REAR_FLOWER_X, 113, 90};
     public static final double[] FLOWER_IN = {REAR_FLOWER_X, FIELD_IN - FLOWER_STOP_IN, 90};   // arm over the FLOWER, just off the wall
+    /** Halfway through the pickup the robot shifts this far to its LEFT, to shake loose a ball that is stuck. */
+    public static final double FLOWER_NUDGE_IN = 1.0;
+    public static final double[] FLOWER_NUDGE = {FLOWER_IN[0] - FLOWER_NUDGE_IN, FLOWER_IN[1], FLOWER_IN[2]};
     /** Second far shot: same spot, but the body only turns part way back; the turret aims from here. */
     public static final double[] FAR_RETURN = {38.6, 126.1, 5.0};
     /** Near shots: diagonal to the cell, clear of a partner on the NEAR start. The turret aims ~40 deg RIGHT from here. */
@@ -89,8 +98,6 @@ public final class FieldConfig {
     public static final double LANE_X = 24, LANE_Y = 72;
     /** TeleOp left bumper: near cell up = the START spot (our main shooting spot); far cell up = in front of the far cell. */
     public static final double[] FRONT_NEAR = START, FRONT_FAR = {60, 127.5, 270};
-    public static final double[] SIDE_LINEUP = {24, 47.3, 180};
-    public static final double[] SIDE_IN = {FLOWER_STOP_IN, 47.3, 180};   // arm over the FLOWER, just off the wall
     /** CENTRE-WEST spot used by TeleOp button A; its heading is set for the chosen cell in MatchTeleOp. */
     public static final double[] MID_SPOT = {22, 72, 0};
     public static final double[] PARK = {11.9421, 105.527, 90};   // supplied loading-zone endpoint (TeleOp park button)

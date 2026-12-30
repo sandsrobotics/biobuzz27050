@@ -17,7 +17,6 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagGameDatabase;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
-import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -91,12 +90,12 @@ public class HiveWebcam {
         }
     }
 
-    private final boolean redAlliance;
+    private boolean redAlliance;
     private final VisionPortal portal;   // null = webcam not in the Robot Configuration
     private final AprilTagProcessor tags;
     private boolean settingsDone = false;
     private String seen = "none";
-    private boolean otherCellSeen = false;
+    private Cell wanted;
     private int frames;                                               // camera frames read so far
     private final double[][] looks = new double[Cell.values().length][];   // {height, distance} per cell, last frame only
 
@@ -122,6 +121,12 @@ public class HiveWebcam {
                 .enableLiveView(false);
         for (VisionProcessor processor : extra) builder.addProcessor(processor);
         portal = builder.build();
+    }
+
+    /** Alliance changed in INIT: look for the other HIVE's tags with the same camera. */
+    public void setAlliance(boolean red) {
+        redAlliance = red;
+        java.util.Arrays.fill(looks, null);
     }
 
     // ----------------------------------------------------------------------------------
@@ -161,54 +166,27 @@ public class HiveWebcam {
         List<AprilTagDetection> fresh = tags.getFreshDetections();   // null = no new frame
         if (fresh == null) return null;
 
-        String wantedCluster = clusterName(redAlliance, cell);
-        Cell otherCell = other(cell);
-        AprilTagClusterDetection cluster = null;
-        double rightSum = 0.0, forwardSum = 0.0, upSum = 0.0;
-        long frameNanos = 0;
-        int singles = 0;
-        StringBuilder text = new StringBuilder();
-        boolean other = false;
-
         frames++;
-        for (Cell c : Cell.values()) looks[c.ordinal()] = look(fresh, c);
+        wanted = cell;
+        java.util.Arrays.fill(looks, null);
+        Target found = null;
+        StringBuilder text = new StringBuilder();
         for (AprilTagDetection detection : fresh) {
-            frameNanos = Math.max(frameNanos, detection.frameAcquisitionNanoTime);
-            if (detection instanceof AprilTagClusterDetection) {
-                // The SDK fitted a pose to the whole cell from the tags it could see.
-                AprilTagClusterDetection c = (AprilTagClusterDetection) detection;
-                if (c.metadata == null) continue;
-                text.append('[').append(c.metadata.shortName).append(' ')
-                        .append(c.percentClusterFound).append("%] ");
-                if (c.ftcPose == null) continue;
-                if (c.metadata.name.equals(wantedCluster)) cluster = c;
-                else if (c.metadata.name.equals(clusterName(redAlliance, otherCell))) other = true;
-            } else if (detection instanceof AprilTagSingleDetection) {
-                AprilTagSingleDetection s = (AprilTagSingleDetection) detection;
-                text.append(s.id).append(' ');
-                if (isCellTag(s.id, redAlliance, otherCell)) other = true;
-                if (s.ftcPose == null || !isCellTag(s.id, redAlliance, cell)) continue;
-                // The 4 tags sit around the cell, so their average is near its centre.
-                rightSum += s.ftcPose.x;
-                forwardSum += s.ftcPose.y;
-                upSum += s.ftcPose.z;
-                singles++;
+            if (!(detection instanceof AprilTagClusterDetection)) continue;       // the SDK reports hive tags only as whole cells
+            AprilTagClusterDetection c = (AprilTagClusterDetection) detection;
+            if (c.metadata == null) continue;
+            text.append(c.metadata.shortName).append(' ').append(c.percentClusterFound).append("%  ");
+            if (c.ftcPose == null || c.percentClusterFound < VisionConfig.MIN_CELL_PERCENT) continue;
+            double ageMs = (System.nanoTime() - c.frameAcquisitionNanoTime) / 1e6;
+            if (ageMs < 0.0 || ageMs > MAX_FRAME_AGE_MS) continue;
+            for (Cell ours : Cell.values()) {
+                if (!c.metadata.name.equals(clusterName(redAlliance, ours))) continue;
+                looks[ours.ordinal()] = look(c);
+                if (ours == cell) found = target(c.ftcPose.x, c.ftcPose.y, c.ftcPose.z, ageMs, "cell pose (" + c.percentClusterFound + "% of tags)");
             }
         }
         seen = text.length() == 0 ? "none" : text.toString().trim();
-        otherCellSeen = other;
-
-        double ageMs = (System.nanoTime() - frameNanos) / 1e6;
-        if (ageMs < 0.0 || ageMs > MAX_FRAME_AGE_MS) return null;
-        if (cluster != null) {
-            return target(cluster.ftcPose.x, cluster.ftcPose.y, cluster.ftcPose.z, ageMs,
-                    "cell pose (" + cluster.percentClusterFound + "% of tags)");
-        }
-        if (singles > 0) {
-            return target(rightSum / singles, forwardSum / singles, upSum / singles, ageMs,
-                    singles + " tag" + (singles == 1 ? "" : "s"));
-        }
-        return null;
+        return found;
     }
 
     /** TurretAim takes out TurretConfig.CAMERA_PITCH_DEG; take out the rest here if the tilt was learned instead. */
@@ -219,26 +197,9 @@ public class HiveWebcam {
                 up * Math.cos(t) + flip * forward * Math.sin(t), ageMs, source);
     }
 
-    /**
-     * {height above the lens, distance along the floor} of one of our cells in this frame, inches, with the camera's
-     * tilt taken out. null = not in the frame.
-     */
-    private double[] look(List<AprilTagDetection> fresh, Cell cell) {
-        double up = 0, forward = 0;
-        int n = 0;
-        for (AprilTagDetection d : fresh) {
-            boolean whole = d instanceof AprilTagClusterDetection && ((AprilTagClusterDetection) d).metadata != null
-                    && ((AprilTagClusterDetection) d).metadata.name.equals(clusterName(redAlliance, cell));
-            boolean single = d instanceof AprilTagSingleDetection && isCellTag(((AprilTagSingleDetection) d).id, redAlliance, cell);
-            if (d.ftcPose == null || !(whole || single)) continue;
-            if (whole) { up = d.ftcPose.z; forward = d.ftcPose.y; n = 1; break; }
-            up += d.ftcPose.z;
-            forward += d.ftcPose.y;
-            n++;
-        }
-        if (n == 0) return null;
-        up = (VisionConfig.HIVE_WEBCAM_UPSIDE_DOWN ? -up : up) / n;
-        forward /= n;
+    /** {height above the lens, distance along the floor} of a cell, inches, with the camera's tilt taken out. */
+    private static double[] look(AprilTagClusterDetection c) {
+        double up = VisionConfig.HIVE_WEBCAM_UPSIDE_DOWN ? -c.ftcPose.z : c.ftcPose.z, forward = c.ftcPose.y;
         double tilt = Math.toRadians(tiltDeg());
         return new double[] {up * Math.cos(tilt) + forward * Math.sin(tilt), forward * Math.cos(tilt) - up * Math.sin(tilt)};
     }
@@ -310,9 +271,7 @@ public class HiveWebcam {
     }
 
     /** True if the last frame saw our hive's OTHER cell (the one we are not scoring on). */
-    public boolean otherCellSeen() {
-        return otherCellSeen;
-    }
+    public boolean otherCellSeen() { return wanted != null && looks[other(wanted).ordinal()] != null; }
 
     public void close() {
         if (portal != null) portal.close();

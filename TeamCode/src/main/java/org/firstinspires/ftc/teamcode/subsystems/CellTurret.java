@@ -9,7 +9,7 @@ import org.firstinspires.ftc.teamcode.config.TurretConfig;
 import org.firstinspires.ftc.teamcode.subsystems.vision.HiveWebcam;
 
 /**
- * TURRET AIMING FOR THE AUTO: the same Turret, TurretAim maths and webcam as VKTelOp, without the buttons.
+ * TURRET AIMING, the same for the auto and both TeleOps.
  * It points at the cell's spot from the field map, and at the camera's spot once the webcam has seen the tags.
  * A camera spot far from the map is not believed (wrong mount numbers must not throw a shot away).
  *
@@ -17,14 +17,12 @@ import org.firstinspires.ftc.teamcode.subsystems.vision.HiveWebcam;
  */
 public final class CellTurret {
     /** The camera may move the aim spot at most this far (inches) from the field map. */
-    private static final double MAX_CAMERA_SHIFT_IN = 8.0;
-    /** When the chassis has to help, bring the cell this far (degrees) inside the turret's limits. */
-    private static final double REACH_MARGIN_DEG = 5.0;
+    private static final double MAX_CAMERA_SHIFT_IN = 12.0;   // the other cell is 33 in away
 
     /** Stay this far (degrees) away from the end of the servos' travel. */
     private static final double SERVO_END_MARGIN_DEG = 2.0;
 
-    private final boolean blue;
+    private boolean blue;
     private final double min, max;           // never leaves the range where both servos hold the turret
     private final Turret turret;
     private final HiveWebcam webcam;
@@ -33,12 +31,22 @@ public final class CellTurret {
     /** false = ignore the AprilTags and aim from the field map only. */
     public boolean useCamera = true;
 
+    /** false = turned by hand (turnByHand). */
+    private boolean autoAim = true;
+
     public CellTurret(HardwareMap hardwareMap, boolean blue) {
         this.blue = blue;
         turret = new Turret(hardwareMap);
         min = minReach() + SERVO_END_MARGIN_DEG;
         max = maxReach() - SERVO_END_MARGIN_DEG;
         webcam = new HiveWebcam(hardwareMap, !blue);
+    }
+
+    /** Alliance changed in INIT. Keeps the same camera: reopening it while it is still closing can crash. */
+    public void setAlliance(boolean blue) {
+        this.blue = blue;
+        seeded = false;
+        webcam.setAlliance(!blue);
     }
 
     public boolean present() { return turret.present(); }
@@ -60,26 +68,17 @@ public final class CellTurret {
         double heading = Math.toDegrees(p.heading());
         map.update(nowMs, p.x(), p.y(), heading, turret.angle(), turret.target(), null);
         camera.update(nowMs, p.x(), p.y(), heading, turret.angle(), turret.target(), frame);
-        turret.setTarget(straight ? 0.0 : Range.clip(wanted(), min, max));
+        if (autoAim) turret.setTarget(straight ? 0.0 : Range.clip(wanted(), min, max));
         turret.update();
     }
 
-    /** The turret has arrived where it should point; false while the cell is out of its reach. */
-    public boolean onTarget(boolean straight) {
-        double want = straight ? 0.0 : wanted();
-        return Math.abs(want - turret.angle()) < TurretConfig.SHOOT_TOLERANCE_DEG;
-    }
-
-    /** Degrees the CHASSIS must turn (+ = left) so the turret can reach the cell; 0 when it already can. */
-    public double chassisTurnNeeded() {
-        double want = wanted();
-        if (want >= min && want <= max) return 0.0;
-        // Chassis left (+) moves the cell to the right in the turret's view: go to the nearer end.
-        double toMax = wrap(max - REACH_MARGIN_DEG - want), toMin = wrap(min + REACH_MARGIN_DEG - want);
-        return Math.abs(toMax) < Math.abs(toMin) ? toMax : toMin;
-    }
+    public boolean autoAim() { return autoAim; }
+    /** Switching it back on forgets the old spot and finds the cell again. */
+    public void setAutoAim(boolean on) { autoAim = on; seeded = false; }
+    public void turnByHand(double degrees) { if (!autoAim) turret.setTarget(turret.target() + degrees); }
 
     public String summary() {
+        if (!autoAim) return String.format(java.util.Locale.US, "%.0f deg, BY HAND (X = auto aim)", turret.angle());
         return String.format(java.util.Locale.US, "%.0f deg, target %.0f (%s)", turret.angle(), turret.target(),
                 usingCamera() ? "camera" : camera.cameraConfirmed() ? "field map: camera spot is too far off" : "field map");
     }
@@ -87,8 +86,6 @@ public final class CellTurret {
     public HiveWebcam webcam() { return webcam; }
     /** Before START: keeps the camera picture fresh without moving the turret. */
     public void lookOnly() { webcam.update(HiveWebcam.Cell.AUDIENCE); }
-    /** Can the turret point this far to the right (degrees) with both servos holding it? */
-    public boolean reaches(double degreesRight) { return degreesRight >= min && degreesRight <= max; }
     public String cameraStatus() { return webcam.status() + ", tags seen: " + webcam.tagsSeen(); }
 
     public void close() { webcam.close(); }
@@ -111,8 +108,6 @@ public final class CellTurret {
         double travel = positionRises ? 1.0 - center : center;
         return direction * travel * TurretConfig.SERVO_RANGE_DEG / TurretConfig.GEAR_RATIO;
     }
-
-    private static double wrap(double deg) { return Math.toDegrees(Math.atan2(Math.sin(Math.toRadians(deg)), Math.cos(Math.toRadians(deg)))); }
 
     private double wanted() { return (usingCamera() ? camera : map).turretTarget(); }
 }

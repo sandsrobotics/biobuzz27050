@@ -61,8 +61,6 @@ public final class TurretConfig {
     public static final double AIM_TOLERANCE_DEG = 1.5;
     /** "Aimed" = the turret is within this many degrees of where it was told to go. */
     public static final double TURRET_TOLERANCE_DEG = 2.0;
-    /** VKTelOp shoots when the turret is within this many degrees of the averaged cell spot. */
-    public static final double SHOOT_TOLERANCE_DEG = 3.0;
     /** Hand aiming speed (D-pad left/right with aim OFF). */
     public static final double NUDGE_DEG_PER_SEC = 60.0;
 }

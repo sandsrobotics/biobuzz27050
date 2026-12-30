@@ -41,6 +41,9 @@ public final class Gate {
     /** Open and had time to finish moving. */
     public boolean isOpen(double nowMs) { return wantOpen && nowMs - changedAtMs >= GateConfig.OPEN_SECONDS * 1000.0; }
 
+    /** Closed and had time to finish moving (or there are no gates). Only then may the rollers push balls up to them. */
+    public boolean isClosed(double nowMs) { return !inUse() || !wantOpen && nowMs - changedAtMs >= GateConfig.OPEN_SECONDS * 1000.0; }
+
     private void write(boolean open) {
         if (right != null) right.setPosition(open ? GateConfig.RIGHT_OPEN : GateConfig.RIGHT_CLOSED);
         if (left != null) left.setPosition(open ? GateConfig.LEFT_OPEN : GateConfig.LEFT_CLOSED);

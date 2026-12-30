@@ -11,7 +11,7 @@ public final class GateConfig {
     public static final String LEFT_SERVO = "servo2";
     public static final double RIGHT_OPEN = 0.522, RIGHT_CLOSED = 0.300;
     public static final double LEFT_OPEN = 0.226, LEFT_CLOSED = 0.442;
-    /** Time for the gates to swing open before the feeder may push a ball (GUESS: measure it with the TEST SUITE "Gates"). */
+    /** Time for the gates to swing open or shut. Until then the rollers don't push balls at them (GUESS: measure it with the TEST SUITE "Gates"). */
     public static final double OPEN_SECONDS = 0.5;
     /** true = also open while collecting (set this if a closed gate stops balls getting in). */
     public static final boolean OPEN_WHILE_INTAKING = false;

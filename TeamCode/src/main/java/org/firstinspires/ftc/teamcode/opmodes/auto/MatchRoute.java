@@ -1,54 +1,50 @@
 package org.firstinspires.ftc.teamcode.opmodes.auto;
 
-import org.firstinspires.ftc.teamcode.config.AutoConfig;
 import org.firstinspires.ftc.teamcode.config.FieldConfig;
-import org.firstinspires.ftc.teamcode.config.FlowerArmConfig;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 
 /**
- * THE WAYS AROUND THE FIELD, as plain data (RED coordinates; blue is the same route rotated 180 degrees).
- * Every path starts from wherever the robot is, so MatchAuto and VKTelOp can go from any job to any other.
- * They keep clear of the HIVE, the FLOWERS and the walls. The way to the other end of the field is the lane beside the HIVE.
- *
- * WHAT to do next is decided in MatchAuto. Positions: config/FieldConfig. Times and speeds: config/AutoConfig.
- * No FTC imports, so it can be tested on a laptop. MovePaths turns a Move into a Pedro path.
+ * THE ROUTES, as plain data (RED coordinates; blue is the same route rotated 180 degrees).
+ * The ORDER of the auto is in MatchAuto. Positions: config/FieldConfig. MovePaths turns a Move into a Pedro path.
  */
 public final class MatchRoute {
     private MatchRoute() { }
 
-    /** The places with 4 balls waiting. */
-    public enum Pickup { GARDEN, REAR_FLOWER, SIDE_FLOWER }
-
     private static final double[] LANE_FACING_WALL = {FieldConfig.LANE_X, FieldConfig.LANE_Y, 180};
-    private static final double[] LANE_FACING_REAR = {FieldConfig.LANE_X, FieldConfig.LANE_Y, 90};
     /** Off the far wall and past the rear FLOWER, hardly turned yet: a turning corner would cross the centre line (G402). */
     private static final double[] FAR_WALL_CLEAR = {54, 114, 245};
+    /** What the turret comfortably reaches from the shooting spot, degrees left / right of straight ahead. */
+    private static final double REACH_LEFT_DEG = 50, REACH_RIGHT_DEG = 75;
 
-    // =================================================================== shooting spots
-    /** To the shot at the near / far cell. */
-    public static List<Move> toShot(double[] from, boolean far) {
-        if (far) {
-            if (from[0] < 20 && from[1] < 20)     // straight out of the GARDEN, between the side FLOWER and the HIVE
-                return path(Move.curve("garden to far spot", from, FieldConfig.FAR_SPOT, 0.65, 39.7, 73.6, 14.4, 102.7));
-            if (from[1] < 80) return path(toLane(from, LANE_FACING_WALL),
-                    Move.curve("lane to far spot", LANE_FACING_WALL, FieldConfig.FAR_SPOT, 0.8, 22, 112));
-            if (from[1] < 105 && from[0] < 45)    // beside the HIVE: round its corner
-                return path(Move.curve("to far spot", from, FieldConfig.FAR_SPOT, 0.8, Math.min(from[0], 28), 114));
-            boolean facingRear = Math.abs(turn(from[2], FieldConfig.FAR_RETURN[2])) < Math.abs(turn(from[2], FieldConfig.FAR_SPOT[2]));
-            return path(Move.line("back to far spot", from, facingRear ? FieldConfig.FAR_RETURN : FieldConfig.FAR_SPOT, 1.0));
-        }
-        if (from[1] > 60) {
-            double[] lane = Math.abs(turn(from[2], 90)) < 90 ? LANE_FACING_REAR : LANE_FACING_WALL;
-            return path(toLane(from, lane), Move.line("lane to near spot", lane, FieldConfig.NEAR_SPOT, 1.0));
-        }
-        return path(Move.curve("to near spot", from, FieldConfig.NEAR_SPOT, 1.0, 27, 27));
+    // =================================================================== the auto's routes
+    public static final List<Move> TO_GARDEN = path(
+            Move.line("move forward clear of wall", FieldConfig.START, FieldConfig.START_CLEAR, 1.0),
+            Move.curve("to garden", FieldConfig.START_CLEAR, FieldConfig.GARDEN_LINEUP, 0.8, 51, 26, 40, 10));
+    public static final List<Move> INTO_GARDEN = path(
+            Move.line("along the garden wall", FieldConfig.GARDEN_LINEUP, FieldConfig.GARDEN_AT_BALLS, 1.0),
+            Move.line("into garden", FieldConfig.GARDEN_AT_BALLS, FieldConfig.GARDEN_IN, 0.8));
+    public static final List<Move> GARDEN_TO_FAR_CELL = path(
+            Move.curve("to the far cell", FieldConfig.GARDEN_IN, FieldConfig.FAR_SPOT, 0.65, 39.7, 73.6, 14.4, 102.7));
+
+    /** From the far wall to the rear FLOWER, facing it. The arm must still be UP: it would sweep the wall. */
+    public static List<Move> toFlower(double[] from) {
+        return path(Move.curve("clear of the far wall", from, FAR_WALL_CLEAR, 1.0, from[0], 122),
+                Move.curve("to rear flower", FAR_WALL_CLEAR, FieldConfig.FLOWER_LINEUP, 0.9, 36, 120, 38, 110));
     }
+    public static final List<Move> INTO_FLOWER = path(Move.line("into rear flower", FieldConfig.FLOWER_LINEUP, FieldConfig.FLOWER_IN, 1.0));
+    public static final List<Move> NUDGE_IN_FLOWER = path(Move.line("nudge left in the flower", FieldConfig.FLOWER_IN, FieldConfig.FLOWER_NUDGE, 1.0));
+    public static final List<Move> OUT_OF_FLOWER = path(Move.line("back away from rear flower", FieldConfig.FLOWER_NUDGE, FieldConfig.FLOWER_LINEUP, 1.0));
+    public static final List<Move> FLOWER_TO_FAR_CELL = path(Move.line("to the far cell", FieldConfig.FLOWER_LINEUP, FieldConfig.FAR_RETURN, 1.0));
 
-    /** VKTelOp: straight in front of the cell that is up, from anywhere. */
+    /** Far start, nobody tipped the HIVE: round to the near cell. */
+    public static final List<Move> FAR_START_TO_NEAR_CELL = path(toLane(FieldConfig.START_FAR, LANE_FACING_WALL),
+            Move.line("to the near cell", LANE_FACING_WALL, FieldConfig.NEAR_SPOT, 1.0));
+
+    // =================================================================== TeleOp: hold a button to drive there
+    /** Straight in front of the cell that is up, from anywhere. */
     public static List<Move> toFront(double[] from, boolean far) {
         double[] to = far ? FieldConfig.FRONT_FAR : FieldConfig.FRONT_NEAR;
         double fromWall = far ? FieldConfig.FIELD_IN - from[1] : from[1];
@@ -67,72 +63,19 @@ public final class MatchRoute {
         return r;
     }
 
-    /** VKTelOp: to the spot beside the HIVE. From either end of the field it swings wide of the corner. */
-    public static List<Move> toShootingSpot(double[] from, double[] spot) {
+    /**
+     * VKTelOp: beside the HIVE, in line with the cell that is up. From either end of the field it swings wide of the corner.
+     * Keeps the robot's heading if the turret reaches the cell from there; without a turret the robot faces the cell.
+     */
+    public static List<Move> toShootingSpot(double[] from, boolean far, boolean turretAims) {
+        double[] cell = FieldConfig.cell(false, far);
+        double right = turretAims ? turn(0, from[2]) : 0;      // how far right of straight ahead the cell would be
+        double[] spot = {FieldConfig.MID_SPOT[0], cell[1], Math.max(-REACH_LEFT_DEG, Math.min(REACH_RIGHT_DEG, right))};
         if (from[1] < 40) return path(Move.curve("shooting spot", from, spot, 1.0, spot[0], 20));
         if (from[1] > FieldConfig.FIELD_IN - 40) return path(Move.curve("shooting spot", from, spot, 1.0, from[0], 112, spot[0], 118));   // off the wall first: the rear FLOWER is beside it
         return path(Move.line("shooting spot", from, spot, 1.0));
     }
 
-    // =================================================================== picking up 4 balls
-    /** Drive there and collect. flowerSeconds = how long to sit at a FLOWER. */
-    public static List<Step> pickup(Pickup what, double[] from, double flowerSeconds) {
-        if (what != Pickup.GARDEN) {
-            boolean rear = what == Pickup.REAR_FLOWER;
-            double[] lineup = rear ? FieldConfig.FLOWER_LINEUP : FieldConfig.SIDE_LINEUP, in = rear ? FieldConfig.FLOWER_IN : FieldConfig.SIDE_IN;
-            String name = rear ? "rear flower" : "side flower";
-            return Arrays.asList(
-                    Step.drive("to " + name, rear ? toRearFlower(from) : toSideFlower(from), 0, false),   // arm still UP while turning: it would sweep the wall
-                    Step.dwell("lower flower arm", FlowerArmConfig.MOVE_SECONDS, 0, true),
-                    Step.drive("into " + name, path(Move.line("into " + name, lineup, in, 1.0)), AutoConfig.INTAKE_POWER, true),
-                    Step.dwell(name, flowerSeconds, AutoConfig.INTAKE_POWER, true),
-                    // Back clear of the wall while the arm still holds the flower, then stow it.
-                    Step.drive("back away from " + name, path(Move.line("back away from " + name, in, lineup, 1.0)), AutoConfig.INTAKE_POWER, true),
-                    raiseArm());
-        }
-        return Arrays.asList(
-                Step.drive("to garden", toGarden(from), 0, false),
-                Step.drive("into garden", path(Move.line("into garden", FieldConfig.GARDEN_LINEUP, FieldConfig.GARDEN_IN, 1.0)), AutoConfig.INTAKE_POWER, false),
-                Step.dwell("garden", AutoConfig.GARDEN_DWELL_SECONDS, AutoConfig.INTAKE_POWER, false));
-    }
-
-    static Step raiseArm() { return Step.dwell("raise flower arm", FlowerArmConfig.MOVE_SECONDS, 0, false); }
-
-    /** Where the robot stands after a pickup. */
-    public static double[] endOf(Pickup what) {
-        return what == Pickup.GARDEN ? FieldConfig.GARDEN_IN : what == Pickup.REAR_FLOWER ? FieldConfig.FLOWER_IN : FieldConfig.SIDE_IN;
-    }
-
-    private static List<Move> toGarden(double[] from) {
-        if (from[1] > 45) return path(toLane(from, LANE_FACING_WALL), Move.line("lane to garden", LANE_FACING_WALL, FieldConfig.GARDEN_LINEUP, 1.0));
-        List<Move> r = new ArrayList<>();
-        double[] at = from;
-        if (from[1] < FieldConfig.START_CLEAR[1] - 1) {        // touching the wall: straight off it before turning
-            at = new double[] {from[0], FieldConfig.START_CLEAR[1], from[2]};
-            r.add(Move.line("move forward clear of wall", from, at, 1.0));
-        }
-        r.add(Move.curve("to garden", at, FieldConfig.GARDEN_LINEUP, 0.8, 51, 26, 40, 10));
-        return r;
-    }
-
-    private static List<Move> toRearFlower(double[] from) {
-        if (from[1] <= 80) return path(toLane(from, LANE_FACING_REAR), Move.curve("lane to rear flower", LANE_FACING_REAR, FieldConfig.FLOWER_LINEUP, 1.0, 24, 110));
-        List<Move> r = new ArrayList<>();
-        double[] at = from;
-        if (from[1] > 125) {
-            at = FAR_WALL_CLEAR;
-            r.add(Move.curve("clear of the far wall", from, at, 1.0, from[0], 122));
-        }
-        r.add(Move.curve("curve to face rear flower", at, FieldConfig.FLOWER_LINEUP, 0.9, 36, 120, 38, 110));
-        return r;
-    }
-
-    private static List<Move> toSideFlower(double[] from) {
-        if (from[1] > 60) return path(toLane(from, LANE_FACING_WALL), Move.line("lane to side flower", LANE_FACING_WALL, FieldConfig.SIDE_LINEUP, 1.0));
-        return path(Move.curve("to side flower", from, FieldConfig.SIDE_LINEUP, 0.9, 27, 36));
-    }
-
-    // =================================================================== parking
     /** The auto's and both TeleOps' park, from anywhere on our side. */
     public static List<Move> toPark(double[] from) {
         double[] to = FieldConfig.AUTO_PARK;
@@ -156,28 +99,11 @@ public final class MatchRoute {
     private static double turn(double from, double to) { return ((to - from) % 360.0 + 540.0) % 360.0 - 180.0; }
     private static List<Move> path(Move... moves) { return Arrays.asList(moves); }
 
-    /** Rough seconds for a drive, for planning. */
-    public static double seconds(List<Move> moves) {
-        double t = AutoConfig.DRIVE_OVERHEAD_SECONDS;
-        for (Move m : moves) t += m.length() / AutoConfig.AVERAGE_SPEED;
-        return t;
-    }
-
-    public static double secondsFor(List<Step> steps) {
-        double t = 0;
-        for (Step s : steps) t += s.kind == Step.Kind.DRIVE ? seconds(s.path) : s.seconds;
-        return t;
-    }
-
-    // =========================================================================================
-    // The two small data types used above.
-    // =========================================================================================
-
+    // =================================================================== one smooth move
     /**
      * One smooth move of the robot centre, in RED coordinates. A Bezier curve (a line is a curve
      * with no control points) plus a heading that turns linearly from the start heading to the end
      * heading and is finished at fraction {@code headingDoneAt} of the path.
-     * No FTC imports: laptop tests sample this directly, and MovePaths turns it into a Pedro path.
      */
     public static final class Move {
         public final String name;
@@ -209,63 +135,5 @@ public final class MatchRoute {
             return new Move(name, from, to, headingDoneAt, controls, false);
         }
 
-        /** Point on the path, t from 0 to 1 (de Casteljau). */
-        public double[] pointAt(double t) {
-            int n = controls.length / 2 + 2;
-            double[] xs = new double[n], ys = new double[n];
-            xs[0] = from[0]; ys[0] = from[1];
-            for (int i = 0; i < controls.length / 2; i++) { xs[i + 1] = controls[2 * i]; ys[i + 1] = controls[2 * i + 1]; }
-            xs[n - 1] = to[0]; ys[n - 1] = to[1];
-            for (int level = n - 1; level > 0; level--) {
-                for (int i = 0; i < level; i++) {
-                    xs[i] = xs[i] + (xs[i + 1] - xs[i]) * t;
-                    ys[i] = ys[i] + (ys[i + 1] - ys[i]) * t;
-                }
-            }
-            return new double[] {xs[0], ys[0]};
-        }
-
-        /** Heading in degrees at t. Turns the SHORT way (an exact 180 turn is ambiguous: avoid it). */
-        public double headingAt(double t) {
-            double f = headingDoneAt <= 0 ? 1.0 : Math.min(1.0, t / headingDoneAt);
-            return from[2] + turn(from[2], to[2]) * f;
-        }
-
-        public double length() {
-            double sum = 0;
-            double[] last = pointAt(0);
-            for (int i = 1; i <= 200; i++) {
-                double[] p = pointAt(i / 200.0);
-                sum += Math.hypot(p[0] - last[0], p[1] - last[1]);
-                last = p;
-            }
-            return sum;
-        }
-    }
-
-    /** One thing to do. MatchAuto plays them in order. */
-    public static final class Step {
-        public enum Kind { SHOOT, DRIVE, DWELL, WAIT_FOR_TIP }
-
-        public final Kind kind;
-        public final String label;
-        public final List<Move> path;    // DRIVE only
-        public final double seconds;     // DWELL and WAIT_FOR_TIP
-        public final double intake;      // intake power while this step runs
-        public final boolean flowerArmDown;
-
-        private Step(Kind kind, String label, List<Move> path, double seconds, double intake, boolean flowerArmDown) {
-            this.kind = kind;
-            this.label = label;
-            this.path = path;
-            this.seconds = seconds;
-            this.intake = intake;
-            this.flowerArmDown = flowerArmDown;
-        }
-
-        public static Step shoot(String label) { return new Step(Kind.SHOOT, label, Collections.emptyList(), 0, 0, false); }
-        public static Step drive(String label, List<Move> path, double intake, boolean flowerArmDown) { return new Step(Kind.DRIVE, label, path, 0, intake, flowerArmDown); }
-        public static Step dwell(String label, double seconds, double intake, boolean flowerArmDown) { return new Step(Kind.DWELL, label, Collections.emptyList(), seconds, intake, flowerArmDown); }
-        public static Step waitForTip(double seconds) { return new Step(Kind.WAIT_FOR_TIP, "waiting for our partner's tip", Collections.emptyList(), seconds, 0, false); }
     }
 }
