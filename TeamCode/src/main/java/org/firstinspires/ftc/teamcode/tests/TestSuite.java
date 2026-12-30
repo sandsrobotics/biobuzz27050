@@ -8,11 +8,13 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DistanceSensor;
 import com.qualcomm.robotcore.hardware.Gamepad;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.ZZ.ZZ_CameraStream;
 import org.firstinspires.ftc.teamcode.config.FlowerArmConfig;
+import org.firstinspires.ftc.teamcode.config.PollenSensorConfig;
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
 import org.firstinspires.ftc.teamcode.config.ShotConfig;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
@@ -313,28 +315,55 @@ public final class TestSuite extends OpMode {
         }
     }
 
-    /** Distance from the two color sensors' built-in range finders. Moves nothing. */
+    /** Distance from the two color sensors' built-in range finders, shown on the two RGB lights. */
     private final class RangeTest extends Test {
         private DistanceSensor top, bottom;
-        String name() { return "Range (color1 / color2)"; }
-        String about() { return "Hold a ball in front of each sensor and move it in and out; the distance should follow. Short range only."; }
+        private Servo leftLed, rightLed;
+        String name() { return "Range (color1 / color2) + LEDs"; }
+        String about() { return "Ball at the TOP sensor = both lights YELLOW. Also at the BOTTOM sensor = both GREEN. BOTTOM is only read while TOP sees a ball."; }
         void start() {
             top = hardwareMap.tryGet(DistanceSensor.class, RobotConfig.COLOR_SENSOR_TOP);
             bottom = hardwareMap.tryGet(DistanceSensor.class, RobotConfig.COLOR_SENSOR_BOTTOM);
+            leftLed = hardwareMap.tryGet(Servo.class, RobotConfig.LEFT_LED);
+            rightLed = hardwareMap.tryGet(Servo.class, RobotConfig.RIGHT_LED);
         }
         void loop(Gamepad p, double now) {
-            show(RobotConfig.COLOR_SENSOR_TOP, top);
-            show(RobotConfig.COLOR_SENSOR_BOTTOM, bottom);
+            boolean topBall = show("Top " + RobotConfig.COLOR_SENSOR_TOP, top, PollenSensorConfig.TOP_DETECT_CM);
+            boolean bottomBall = false;
+            if (topBall) {
+                bottomBall = show("Bottom " + RobotConfig.COLOR_SENSOR_BOTTOM, bottom, PollenSensorConfig.BOTTOM_DETECT_CM);
+            } else {
+                telemetry.addData("Bottom " + RobotConfig.COLOR_SENSOR_BOTTOM, "not read (no ball at top)");
+            }
+            double color = bottomBall ? PollenSensorConfig.LED_GREEN
+                    : topBall ? PollenSensorConfig.LED_YELLOW : PollenSensorConfig.LED_OFF;
+            light(RobotConfig.LEFT_LED, leftLed, color);
+            light(RobotConfig.RIGHT_LED, rightLed, color);
+            telemetry.addData("Lights", bottomBall ? "GREEN" : topBall ? "YELLOW" : "off");
+        }
+        void stop() {
+            if (leftLed != null) leftLed.setPosition(PollenSensorConfig.LED_OFF);
+            if (rightLed != null) rightLed.setPosition(PollenSensorConfig.LED_OFF);
         }
 
-        private void show(String name, DistanceSensor sensor) {
+        /** Shows the distance; true if a ball is closer than detectCm. */
+        private boolean show(String name, DistanceSensor sensor, double detectCm) {
             if (sensor == null) {
                 telemetry.addData(name, "NOT FOUND (no range sensor of this name in the Robot Configuration)");
-                return;
+                return false;
             }
             double cm = sensor.getDistance(DistanceUnit.CM);
-            if (Double.isNaN(cm) || cm >= DistanceSensor.distanceOutOfRange) telemetry.addData(name, "out of range");
-            else telemetry.addData(name, "%.1f cm  (%.2f in)", cm, cm / 2.54);
+            if (Double.isNaN(cm) || cm >= DistanceSensor.distanceOutOfRange) {
+                telemetry.addData(name, "out of range");
+                return false;
+            }
+            telemetry.addData(name, "%.1f cm  (ball if < %.1f)", cm, detectCm);
+            return cm < detectCm;
+        }
+
+        private void light(String name, Servo led, double color) {
+            if (led == null) telemetry.addData(name, "LIGHT NOT FOUND (configure it as a Servo)");
+            else led.setPosition(color);
         }
     }
 }

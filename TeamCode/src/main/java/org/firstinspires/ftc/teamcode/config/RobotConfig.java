@@ -35,6 +35,10 @@ public final class RobotConfig {
     public static final String WEBCAM = "camera";
     public static final String COLOR_SORTER_SERVO = "servo0";
 
+    // ---- goBILDA RGB Indicator Lights (3118-0808-0002), PWM so configured as SERVOS ----------
+    public static final String LEFT_LED = "servo4B";
+    public static final String RIGHT_LED = "servo1";
+
     // ---- sensors ----
     /** Driver Station 2026 BioBuzz hardware config: goBILDA Pinpoint on Control Hub I2C port 2. */
     public static final String PINPOINT = "odo";
