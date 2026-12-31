@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.config.AutoConfig;
 import org.firstinspires.ftc.teamcode.config.FlowerArmConfig;
 import org.firstinspires.ftc.teamcode.config.GateConfig;
+import org.firstinspires.ftc.teamcode.config.FieldConfig;
 import org.firstinspires.ftc.teamcode.config.ShotConfig;
 import org.firstinspires.ftc.teamcode.opmodes.auto.MatchRoute;
 import org.firstinspires.ftc.teamcode.opmodes.auto.MatchRoute.Move;
@@ -130,11 +131,16 @@ public final class Tasks {
                 drive(MatchRoute.toFlower(from)),
                 flowerArm(true),
                 collect(drive(MatchRoute.INTO_FLOWER),
-                        waitSeconds(AutoConfig.FLOWER_DWELL_SECONDS / 2, "collecting from the flower"),
-                        drive(MatchRoute.NUDGE_IN_FLOWER),
-                        waitSeconds(AutoConfig.FLOWER_DWELL_SECONDS / 2, "collecting from the flower"),
+                        nudge(FieldConfig.FLOWER_NUDGE, 0.3),   // left
+                        nudge(FieldConfig.FLOWER_IN, 0.3),      // back right
+                        waitSeconds(AutoConfig.FLOWER_DWELL_SECONDS, "collecting from the flower"),
                         drive(MatchRoute.OUT_OF_FLOWER)),
                 flowerArm(false));
+    }
+
+    private Command nudge(double[] to, double seconds) {
+        return sequential(instant(() -> robot.follower.hold(MovePaths.pose(robot.blue, to))),
+                waitSeconds(seconds, "nudging in the flower"));
     }
 
     public Command flowerArm(boolean down) {

@@ -27,7 +27,7 @@ public final class FieldConfig {
     /** How far the flower arm sticks out past the FRONT (intake side) when it is down. Measured 6-8 in: keep the longest. */
     public static final double FLOWER_ARM_REACH_IN = 8.0;
     /** Gap left between the lowered arm's tip and the field wall at a FLOWER. */
-    public static final double ARM_WALL_GAP_IN = -2.5;
+    public static final double ARM_WALL_GAP_IN = -3.5;
     /** Robot centre to the wall when picking up from a FLOWER with the arm down. */
     public static final double FLOWER_STOP_IN = ROBOT_HALF_IN + FLOWER_ARM_REACH_IN + ARM_WALL_GAP_IN;
     /** Extra clearance the collision test demands from walls and obstacles. */
@@ -53,7 +53,7 @@ public final class FieldConfig {
     public static final double FLOWER_WIDTH_IN = 8.0;           // GUESS: measure
     public static final double FLOWER_DEPTH_IN = 4.0;            // GUESS: how far it sticks out of the wall (robot front must stop here)
     /** Centre of each FLOWER along its wall. REAR = far wall near red, SIDE = red wall. */
-    public static final double REAR_FLOWER_X = 47.3;             // REPO
+    public static final double REAR_FLOWER_X = 48.3;             // REPO
     public static final double SIDE_FLOWER_Y = 47.3;             // REPO
 
 
@@ -74,7 +74,7 @@ public final class FieldConfig {
      * GARDEN_ANGLE, so its FRONT LEFT corner is on that wall and no ball slips past it. It slides along the wall like that
      * to GARDEN_AT_BALLS, then straightens out flat into the corner (GARDEN_IN), intake on.
      */
-    public static final double GARDEN_ANGLE = 193;
+    public static final double GARDEN_ANGLE = 180;
     public static final double GARDEN_SWEEP_Y = ROBOT_HALF_IN - 0.9;       // robot flat along the wall. Raise only if it scrapes
     /** Same wall contact with only the corner touching: the turned robot needs more room. */
     private static final double TURNED = Math.toRadians(GARDEN_ANGLE - 180);

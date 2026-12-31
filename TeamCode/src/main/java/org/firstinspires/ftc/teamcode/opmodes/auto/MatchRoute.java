@@ -31,7 +31,7 @@ public final class MatchRoute {
 
     /** From the far wall to the rear FLOWER, facing it. The arm must still be UP: it would sweep the wall. */
     public static List<Move> toFlower(double[] from) {
-        return path(Move.curve("clear of the far wall", from, FAR_WALL_CLEAR, 1.0, from[0], 122),
+        return path(Move.curve("clear of the far wall", from, FAR_WALL_CLEAR, 1.0, from[0], 122).passThrough(),
                 Move.curve("to rear flower", FAR_WALL_CLEAR, FieldConfig.FLOWER_LINEUP, 0.9, 36, 120, 38, 110));
     }
     public static final List<Move> INTO_FLOWER = path(Move.line("into rear flower", FieldConfig.FLOWER_LINEUP, FieldConfig.FLOWER_IN, 1.0));

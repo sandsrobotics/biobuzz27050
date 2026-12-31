@@ -22,8 +22,8 @@ public final class AutoConfig {
 
     // ---- collecting -----------------------------------------------------------------------
     public static final double INTAKE_POWER = 1.0;
-    public static final double GARDEN_DWELL_SECONDS = 1.5;   // GUESS: sit in the corner with the intake running
-    public static final double FLOWER_DWELL_SECONDS = 3.0;   // intake running: half before and half after the nudge to the left
+    public static final double GARDEN_DWELL_SECONDS = 2.0;   // GUESS: sit in the corner with the intake running
+    public static final double FLOWER_DWELL_SECONDS = 2.5;   // intake running: half before and half after the nudge to the left
 
     // ---- moving ---------------------------------------------------------------------------
     /** A drive step is done this close to its end point (inches). */
